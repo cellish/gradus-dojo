@@ -10,11 +10,14 @@
  *     columns: [ { notes: [ Pitch | null, … ], attack: [ bool, … ] }, … ] }                             時間順の縦の列
  *   notes[v] は列の時点で鳴っている音(タイで続く音も入れる)。null は休符か未入力。
  *   attack[v] はその列で打鍵するか(タイで続く音・休符は false。未入力でも打鍵する位置なら true)。省くと全部 true。
+ *   楽譜データからは score.js の columns(score) で作る。その View の列には t(位置)と ev(各声部の Event の番号)も付く。
  *
  * 判定の結果(Issue。review 4.2)
  *   { rule, level: 'error' | 'warn', refs: [ { col, voice }, … ], span: { from, to },
  *     case, vars, msg, why, ruleset }
  *   refs の col は columns の番号、voice は voices[].id。span は refs の列の最小と最大。
+ *   列に ev があれば(columns(score) で作った View)、refs に part(= voice。楽譜データの声部の id)と
+ *   ev(その声部の Event の番号)も付ける(D28 ①。{ col, voice } も残す)。
  *   case・vars は文言を作る材料(explain で別の言語の文言を作り直せる)。
  *   Issue の並び順に意味はない(並べ方はアプリが決める)。
  * 読み込み順: pitch.js → time.js → key.js → rules.js → rules/*.js
@@ -29,7 +32,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C, readRuleset) {
   'use strict';
 
-  const version = '0.4.1';
+  const version = '0.9.0';
   const LEVELS = ['error', 'warn'];
   const OVERRIDES = ['error', 'warn', 'off'];
   const ROLES = ['answer', 'given', 'reference'];
@@ -196,6 +199,15 @@
    *   opts.scope     規則 id の配列(この規則だけ判定する)
    *   opts.lang      文言の言語(既定 'ja')
    *   opts.noteStyle 文言の音名の書き方(pitch.js の style。既定 'unicode') */
+  // 列に ev(楽譜データの Event の番号)があれば、ref に { part, ev } を足す
+  function withEvent(view, r) {
+    const col = view.columns[r.col];
+    if (!col || !Array.isArray(col.ev)) return r;
+    const v = view.voices.findIndex((x) => x.id === r.voice);
+    if (v < 0) return r;
+    return Object.assign({}, r, { part: r.voice, ev: col.ev[v] });
+  }
+
   function judge(view, ruleset, opts) {
     opts = opts || {};
     const rs = typeof ruleset === 'string' ? loadRuleset(ruleset) : ruleset;
@@ -216,7 +228,7 @@
       for (const f of fn(view, entry.params || {}, ctx)) {
         const cols = f.refs.map((r) => r.col);
         const issue = {
-          rule: entry.rule, level, refs: f.refs,
+          rule: entry.rule, level, refs: f.refs.map((r) => withEvent(view, r)),
           span: { from: Math.min(...cols), to: Math.max(...cols) },
           case: f.case, vars: f.vars || {}, ruleset: rs.id,
         };

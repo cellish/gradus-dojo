@@ -14,7 +14,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.4.1';
+  const version = '0.9.0';
 
   /* ---------- 有理数 ---------- */
   function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; }
@@ -115,9 +115,94 @@
     throw new Error('到達しない');
   }
 
+  /* ---------- 記譜できる音価 ---------- */
+  // 記譜できる長さ: 2のべき乗の音符(倍全音符 8 〜 64分音符 1/16)と、その付点
+  const BASES = [];
+  for (let k = 3; k >= -4; k--) BASES.push(k >= 0 ? frac(2 ** k, 1) : frac(1, 2 ** -k));
+  const NOTE_VALUES = [];
+  for (const b of BASES) for (const dots of [0, 1]) {
+    NOTE_VALUES.push({ value: mul(b, frac(2 ** (dots + 1) - 1, 2 ** dots)), base: b, dots });
+  }
+  NOTE_VALUES.sort((x, y) => cmp(y.value, x.value));
+  const isWhole = (x) => toFrac(x)[1] === 1;
+  // 拍の長さ(4分音符 = 1)。複合拍子(6/8・9/8・12/8 など)は付点の拍
+  function beatLength(m) {
+    m = meter(m);
+    const unit = frac(4, m.beatType);
+    return m.beats % 3 === 0 && m.beats > 3 && m.beatType >= 8 ? mul(unit, 3) : unit;
+  }
+
+  /* splitToNotatable(dur, meter, pos) → [ { t, dur, base, dots }, … ](前から順に、タイでつなぐ)
+   *   位置 pos から長さ dur の音を、小節線で切り、小節の中は記譜できる音価(付点まで)に分ける。
+   *   拍の途中から始まる音は、まず次の拍の頭で切る。そのうえで音価は大きいものから選び、置ける位置は
+   *   付点の無い音価: その音価の長さの倍数の位置か、拍の頭。付点の音価: 拍の頭で、元の音符の長さの倍数の位置
+   *   (複合拍子では拍の頭ならどこでも)。4/4 では小節の中央(3拍目)を見せる: 小節の頭より後から始まって3拍目を
+   *   またぐ音は3拍目で切る。ただし2拍目からの付点の無い2分音符(シンコペーション)は分けない(D31 ②)。
+   *   例 4/4: 2拍目からの2分音符はそのまま、2拍目からの付点2分音符は 4分 + 2分、2拍目からの付点4分音符は 4分 + 8分、
+   *   1拍目の裏からの付点4分音符は 8分 + 4分。6/8: 2拍目(付点4分の拍)からの付点4分音符はそのまま。
+   *   meter は Meter か拍子の変化の列。連符の長さ(分母に3などを含む)は今は扱えず例外 */
+  function splitToNotatable(dur, m, pos) {
+    dur = toFrac(dur); pos = toFrac(pos === undefined ? 0 : pos);
+    if (cmp(dur, 0) <= 0) throw new RangeError('長さが正でない');
+    const dyadic = (x) => (x[1] & (x[1] - 1)) === 0;
+    if (!dyadic(dur) || !dyadic(pos)) throw new RangeError(`連符の長さ・位置は今は分けられない: 位置 ${JSON.stringify(pos)}・長さ ${JSON.stringify(dur)}`);
+    const out = [];
+    let t = pos, rem = dur;
+    while (cmp(rem, 0) > 0) {
+      const bp = barPosition(t, m), len = barLength(bp.meter), beat = beatLength(bp.meter);
+      let p = bp.pos, seg = cmp(rem, sub(len, p)) < 0 ? rem : sub(len, p);
+      const compound = !eq(beat, frac(4, bp.meter.beatType));
+      const fourFour = bp.meter.beats === 4 && bp.meter.beatType === 4;
+      // 4/4 で小節の中央(3拍目 = 2)を隠す音価か。2拍目から始まる、ちょうど2分音符の長さの音(シンコペーション)だけは許す(D31 ②)
+      const hidesMiddle = (q, x, rest) => fourFour && cmp(q, 0) > 0 && cmp(q, 2) < 0 && cmp(add(q, x.value), 2) > 0 &&
+        !(eq(q, 1) && x.dots === 0 && eq(x.value, 2) && eq(rest, 2));
+      while (cmp(seg, 0) > 0) {
+        const onBeat = isWhole(div(p, beat));
+        const limit = onBeat ? seg : (() => { const nb = mul(beat, Math.ceil(toNumber(div(p, beat)))); return cmp(sub(nb, p), seg) < 0 ? sub(nb, p) : seg; })();
+        const v = NOTE_VALUES.find((x) => cmp(x.value, limit) <= 0 && !hidesMiddle(p, x, seg) &&
+          (x.dots === 0 ? isWhole(div(p, x.base)) || onBeat : onBeat && (compound || isWhole(div(p, x.base)))));
+        if (!v) throw new RangeError(`記譜できる音価に分けられない(連符は未対応): 位置 ${JSON.stringify(t)}・長さ ${JSON.stringify(seg)}`);
+        out.push({ t, dur: v.value, base: v.base, dots: v.dots });
+        t = add(t, v.value); p = add(p, v.value); seg = sub(seg, v.value); rem = sub(rem, v.value);
+      }
+    }
+    return out;
+  }
+
+  /* validateBars(score) → [ { code, level, part, ev?, t?, bar? }, … ](楽譜データ score.js の形を読む)
+   *   声部ごとに、音・休符・未入力の Event が小節を埋めているか(PH の課題で未検査だった問題、review 4.1)。
+   *   gap            前の音の終わりから次の音まで空いている(休符も書く)。error
+   *   barIncomplete  声部の終わりが小節線に来ない(最後の小節の拍数が足りない)。error
+   *   barCross       音が小節線をまたぐ(記譜では splitToNotatable で分けてタイでつなぐ)。warn
+   *   partLength     声部によって終わりの位置が違う。warn
+   *   重なり・並び順は score.js の validate が見る。弱起(最初の小節が短い)は今は扱わない */
+  function validateBars(score) {
+    if (!score || !Array.isArray(score.parts)) throw new TypeError('validateBars: 楽譜データでない');
+    const m = score.meter, out = [];
+    const ends = [];
+    for (const p of score.parts) {
+      let reach = frac(0, 1);
+      p.events.forEach((e, i) => {
+        const t = toFrac(e.t), d = toFrac(e.dur), en = add(t, d);
+        if (cmp(t, reach) > 0) out.push({ code: 'gap', level: 'error', part: p.id, ev: i, t: reach, dur: sub(t, reach), bar: barOf(reach, m) });
+        const bp = barPosition(t, m), barEnd = add(t, sub(barLength(bp.meter), bp.pos));
+        if (cmp(en, barEnd) > 0) out.push({ code: 'barCross', level: 'warn', part: p.id, ev: i, t, bar: bp.bar });
+        if (cmp(en, reach) > 0) reach = en;
+      });
+      if (p.events.length) {
+        const bp = barPosition(reach, m);
+        if (cmp(bp.pos, 0) !== 0) out.push({ code: 'barIncomplete', level: 'error', part: p.id, t: reach, bar: bp.bar });
+        ends.push([p.id, reach]);
+      }
+    }
+    if (ends.some(([, x]) => !eq(x, ends[0][1]))) for (const [id, x] of ends) out.push({ code: 'partLength', level: 'warn', part: id, t: x });
+    return out;
+  }
+
   return {
     version,
     frac, toFrac, isFrac, add, sub, mul, div, cmp, eq, toNumber, floorFrac,
     meter, barLength, barPosition, barOf, beatOf, barStart,
+    beatLength, splitToNotatable, validateBars,
   };
 });
