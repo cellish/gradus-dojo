@@ -12,14 +12,15 @@ const PC=[0,2,4,5,7,9,11];
 const QN={P:'完全',M:'長',m:'短',A:'増',d:'減'};
 // 音高・音程・進行の計算と、声部対の規則の判定は書法コア(vendor/dojo-shared/core。編集しない。直すときは dojo-shared で)。
 // ここの N・midi・interval・motion は、アプリの音の形 {s, a} とコアの {step, alter} をつなぐ薄い包み。
-// ブラウザ・Worker では index.html / worker.js がコアのファイルを先に読み込む(pitch.js・rules.js・rules/*.js・ruleset strict-2v.js)。
+// ブラウザ・Worker では index.html / worker.js がコアのファイルを先に読み込む(pitch.js・time.js・score.js・rules.js・rules/*.js・ruleset strict-2v.js)。
+// time.js・score.js は楽譜データ(toScore・fromScore)のため。
 const CORE='../vendor/dojo-shared/core/';
 const DC=(root.DojoCore&&root.DojoCore.judge)?root.DojoCore
   :(typeof require!=='undefined'?(()=>{
-    const C=Object.assign({},require(CORE+'src/pitch.js'),require(CORE+'src/rules.js'));
+    const C=Object.assign({},require(CORE+'src/pitch.js'),require(CORE+'src/time.js'),require(CORE+'src/score.js'),require(CORE+'src/rules.js'));
     require(CORE+'src/rules/motion.js');require(CORE+'src/rules/melodic.js');
     C.loadRuleset(require(CORE+'data/rulesets/strict-2v.js'));return C;})():null);
-if(!DC||!DC.judge)throw new Error('engine.js は vendor/dojo-shared/core の pitch.js・rules.js・rules/*.js・data/rulesets/strict-2v.js の後に読み込む');
+if(!DC||!DC.judge||!DC.createScore)throw new Error('engine.js は vendor/dojo-shared/core の pitch.js・time.js・score.js・rules.js・rules/*.js・data/rulesets/strict-2v.js の後に読み込む');
 // 声部対の規則(交差・平行・反行・隠伏・大きな跳躍・音域)は、コアの judge が ruleset strict-2v で判定する。
 // 規則 id はコアと同じ(段階3a で contrary・leap・ambitus に改めた。旧 id は ruleset の legacyId)。
 const RULESET=DC.loadRuleset('strict-2v');
@@ -561,6 +562,107 @@ function readStore(get){
   return {data:null,from:null};
 }
 
+/* ================= score data (dojo-shared core score.js) =================
+ * GR の形 {sp, cf, above, cp, rhythm, ties} ⇔ コアの楽譜データ(dojo-score/1)。保存形式 gradus-v3 は変えない(ここは変換だけ)。
+ * これで解答を MusicXML(コアの musicxml.js)や他のアプリに渡せる形にする。
+ * 楽譜データ: 4/4、4分音符 = 1(スロットの b・dur と同じ単位)。声部は上から [対旋律, 定旋律](above)か [定旋律, 対旋律]。
+ *   定旋律(id 'cf'、role given)= 小節ごとの全音符。対旋律(id 'cp'、role answer)= スロットごとの Event:
+ *     休符のスロット(第4類・第5類の休符)と、空の optRest(第2・3類の頭)は休符 []。まだ書いていない音は未入力 null。
+ *     タイで続くスロットは tieFrom(音は元のスロットの音)、タイの元は tieNext。
+ *   meta.gradus = {sp, rhythm, ties}: リズム型・タイの配列は、音の並びだけでは元の配列に戻らない所がある
+ *     (最後の小節のリズム型、最後の2小節のタイ、休符どうしのタイなど)ので、元の配列を持たせる。
+ * fromScore(score) → {data: {sp, cf, above, cp, rhythm, ties}, warnings: [{code, …}]}。GR の形にできなければ例外。
+ *   meta.gradus があり、それで作ったスロットが楽譜の音の並びと合えば、その sp・rhythm・ties を使う。
+ *   無ければ(MusicXML から読んだ楽譜など)音の並びから決める: 類は第1類から順に合うものを採る(第2類と、タイの無い第4類・
+ *   頭が休符で2分音符だけの第5類は音の並びが同じなので、小さい類になる)。リズム型は小節ごとに型の一覧から合うもの。
+ *   休符になっている音(MusicXML の書き出しで未入力を休符にしたもの。D31 ①)は未入力として読む(warnings に emptyAsRest)。 */
+const qf=x=>DC.frac(Math.round(x*8),8);
+const okAlter=p=>p&&Number.isInteger(p.step)&&[-1,0,1].includes(p.alter);
+const jsonArr=a=>Array.from(Array.isArray(a)?a:[],x=>x===undefined?null:x);
+function toScore(g){
+  const n=g.cf.length,rhythm=jsonArr(g.rhythm),ties=jsonArr(g.ties),S=buildSlots(g.sp,n,rhythm,ties),V=valsOf(S,g.cp||{});
+  const cpEvents=S.map((s,i)=>{
+    const e={t:qf(s.m*4+s.b),dur:qf(s.dur),pitches:s.rest||(s.optRest&&!V[i])?[]:V[i]?[core(V[i])]:null};
+    if(s.tiedFrom!=null)e.tieFrom=true;if(s.tieTo!=null)e.tieNext=true;return e;});
+  const cp={id:'cp',name:'対旋律',role:'answer',events:cpEvents};
+  const cf={id:'cf',name:'定旋律',role:'given',events:g.cf.map((x,m)=>({t:[m*4,1],dur:[4,1],pitches:[core(x)]}))};
+  const sc=DC.createScore({meta:{gradus:{sp:g.sp,rhythm,ties}},meter:{beats:4,beatType:4}});
+  sc.parts=g.above?[cp,cf]:[cf,cp];
+  return sc;
+}
+// スロットの並び S が、対旋律の Event の並びと合うか(位置・長さ・休符・タイ)。
+// 休符([])のタイは見ない(MusicXML の書き出しで未入力を休符にすると、タイが外れるため)
+function slotsFit(S,evs){
+  if(S.length!==evs.length)return false;
+  return S.every((s,i)=>{const e=evs[i],rest=!!e.pitches&&e.pitches.length===0;
+    if(!DC.eq(e.t,qf(s.m*4+s.b))||!DC.eq(e.dur,qf(s.dur)))return false;
+    if(s.rest&&!rest)return false;
+    if(!rest&&(!!e.tieFrom!==(s.tiedFrom!=null)||!!e.tieNext!==(s.tieTo!=null)))return false;
+    return true;});
+}
+// 小節ごとのリズム型を、音の並びから決める(第5類)。型の一覧は PAT_FIRST(最初の小節)・PAT_MID の順に見る
+function guessRhythm(evs,n){
+  const r=[];
+  for(let m=0;m<n;m++){
+    if(m===n-1){r[m]='w';continue;}
+    const bar=evs.filter(e=>DC.barOf(e.t,{beats:4,beatType:4})===m);
+    const d=bar.map(e=>DC.toNumber(e.dur)),last=bar[bar.length-1],first=bar[0];
+    const tie=!!(last&&last.tieNext),empty0=!!first&&!(first.pitches&&first.pitches.length);
+    const cands=(m===0?PAT_FIRST:PAT_MID).filter(id=>{const p=PATTERNS[id];
+      return p.d.length===d.length&&p.d.every((x,k)=>x===d[k])&&(!p.rest||empty0)&&(m>n-3||!!p.tie===tie);});
+    // 頭が空なら休符の型を、そうでなければ休符でない型を先に。タイは音の並びのとおり(最後の2小節はタイが付かないので、付かない型を先に)
+    cands.sort((a,b)=>(!!PATTERNS[b].rest===empty0)-(!!PATTERNS[a].rest===empty0)||(!!PATTERNS[a].tie-!!PATTERNS[b].tie));
+    r[m]=cands.length?cands[0]:null;
+  }
+  return r;
+}
+function fromScore(score){
+  const warnings=[],warn=(code,x)=>warnings.push(Object.assign({code},x||{}));
+  if(!score||score.schema!=='dojo-score/1'||!Array.isArray(score.parts))throw new Error('楽譜データ(dojo-score/1)でない');
+  if(score.parts.length!==2)throw new Error(`声部が2つでない(${score.parts.length})`);
+  const m0=score.meter;
+  if(!Array.isArray(m0)||m0.length!==1||m0[0].beats!==4||m0[0].beatType!==4)throw new Error('4/4 の楽譜でない');
+  let ci=score.parts.findIndex(p=>p.role==='given');
+  if(ci<0)ci=score.parts.findIndex(p=>p.id==='cf');
+  if(ci<0)throw new Error('定旋律(role given か id cf)の声部が無い');
+  const cfp=score.parts[ci],cpp=score.parts[1-ci],above=ci===1;
+  const n=cfp.events.length;
+  if(n<2)throw new Error('定旋律が短い');
+  const cf=cfp.events.map((e,m)=>{
+    if(!DC.eq(e.t,[m*4,1])||!DC.eq(e.dur,[4,1])||!e.pitches||e.pitches.length!==1)throw new Error(`定旋律の ${m+1} 小節目が全音符1つでない`);
+    const p=e.pitches[0];if(!okAlter(p))throw new Error(`定旋律の ${m+1} 小節目の音の臨時記号が ♯・♭ 1つまでの形でない`);
+    return {s:p.step,a:p.alter};});
+  const evs=cpp.events;
+  // 類・リズム型・タイ: meta.gradus が合えばそれ、無ければ音の並びから
+  const tries=[],mg=score.meta&&score.meta.gradus;
+  if(mg&&SPECIES[mg.sp])tries.push({sp:mg.sp,rhythm:jsonArr(mg.rhythm),ties:jsonArr(mg.ties),meta:true});
+  for(const sp of [1,2,3,4,5]){
+    const ties=sp===4?cf.map((_,m)=>{
+      if(m>n-3)return false;
+      const bar=evs.filter(e=>DC.barOf(e.t,{beats:4,beatType:4})===m),last=bar[bar.length-1];
+      return !last||(last.pitches&&!last.pitches.length)?true:!!last.tieNext;}):[];   // 休符で終わる小節はタイが分からないので、GR の既定(タイあり)
+    tries.push({sp,rhythm:sp===5?guessRhythm(evs,n):[],ties});
+  }
+  const hit=tries.find(x=>slotsFit(buildSlots(x.sp,n,x.rhythm,x.ties),evs));
+  if(!hit)throw new Error('対旋律の音の並びが、どの類のスロットとも合わない');
+  if(mg&&!hit.meta)warn('metaIgnored',{sp:mg.sp});
+  const S=buildSlots(hit.sp,n,hit.rhythm,hit.ties),cp={};
+  S.forEach((s,i)=>{
+    const e=evs[i],ps=e.pitches;
+    if(s.rest)return;
+    if(s.tiedFrom!=null){
+      const src=cp[skey(S[s.tiedFrom])];
+      if(ps&&ps.length&&!(src&&src.s===ps[0].step&&src.a===ps[0].alter))warn('tieMismatch',{slot:i});
+      return;}
+    if(ps===null)return;
+    if(!ps.length){if(!s.optRest)warn('emptyAsRest',{slot:i});return;}
+    if(ps.length>1)warn('chord',{slot:i});
+    if(!okAlter(ps[0])){warn('alter',{slot:i});return;}
+    cp[skey(s)]={s:ps[0].step,a:ps[0].alter};
+  });
+  return {data:{sp:hit.sp,cf,above,cp,rhythm:hit.rhythm,ties:hit.ties},warnings};
+}
+
 function solveFor(sp,cf,above,rhythm,ties,ms){
   const S=buildSlots(sp,cf.length,rhythm||[],ties||[]);
   return solve(sp,cf,above,S,rhythm||[],ties||[],ms);
@@ -570,7 +672,7 @@ const GE={LEFT,LETTERS,PC,QN,N,midi,nameOf,noteStr,cpy,interval,ivName,vInfo,mot
   FUX,MODES,FINAL_MODE,FUX_NOTES,modeOf,SPECIES,PATTERNS,PAT_FIRST,PAT_MID,hasEighth,defaultRhythm,RULES,INJECT,
   buildSlots,skey,valsOf,editable,analyze,RULE_LV,PRESETS,POINTS,grade,STRICT,solve,solveOnce,solveFor,
   pickOne,melBad,cfIssues,genCF,cfSolvable,parseCF,genCFChecked,makeQuestion,
-  STORE_KEY,OLD_STORE_KEY,RENAMED,migrateIds,readStore};
+  STORE_KEY,OLD_STORE_KEY,RENAMED,migrateIds,readStore,toScore,fromScore};
 root.GE=GE;
 if(typeof module!=='undefined'&&module.exports)module.exports=GE;
 })(typeof self!=='undefined'?self:globalThis);

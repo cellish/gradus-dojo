@@ -18,8 +18,9 @@ os:                  # 対応 / 一部制限 / 非対応 / 未確認
 - 版 v1.0.0 を main に取り込み、タグ `v1.0.0` とともに GitHub(`cellish/gradus-dojo`)に push 済み(2026-11-28。origin は https)
 - 2026-11-25 の点検で、不具合・負荷・画面・教材の問題のうち未決以外を修正。テスト 31 件が通る(`node test/engine.test.js`)
 - 書法コア core 0.4.1 を `vendor/dojo-shared/core/` に取り込み、`N`・`midi`・`interval`・`motion` と、声部対の規則6つ(交差・平行・反行・隠伏・大きな跳躍・音域)の判定をコアで置き換えた(判定結果・並び順は前と同じ。乱数の種と時計を固定した記録 `test/baseline/` で確かめる)
+- 書法コアを core 0.9.0 に上げ(判定は同じ)、GR の形 `{sp, cf, above, cp, rhythm, ties}` とコアの楽譜データ(dojo-score/1)を行き来する `toScore`・`fromScore` を engine.js に置いた(保存形式は同じ。T26)。全練習の課題・「学ぶ」の模範例と悪い例・解答探索の答え・乱数の解答で元に戻り、楽譜データを通しても `analyze` の記録 `test/baseline/` と一致する。MusicXML(コアの `musicxml.js`)を通っても同じ音に戻る(テストで確認。書き出しの画面はまだ無い)。テスト 35 件が通る
 - 規則 id をコアと同じものに改め(`antiparallel`→`contrary`、`leapBig`→`leap`、`range`→`ambitus`)、保存を `gradus-v3` に移した(`gradus-v2` は残す。旧 id の設定・記録・書き出しは読み込み時に直す。段階3a)
-- 配布: Claude上のページ(版 1795179194-5ae3、2026-11-25 の修正は未反映)。PWA のキャッシュは `gradus-v21`
+- 配布: Claude上のページ(版 1795179194-5ae3、2026-11-25 の修正は未反映)。PWA のキャッシュは `gradus-v22`
 
 ## 現在の検討事項（主要3件まで）
 - 声部の交差を誤りのままにするか、第3・5類で短い交差を許すか
@@ -31,7 +32,8 @@ os:                  # 対応 / 一部制限 / 非対応 / 未確認
 - 声部の交差の判断を受けて、判定とテストを直す
 
 ## 共通部品の状況
-- 書法コア(綴り・音程): 共通化済み(dojo-shared core 0.4.1 の `pitch.js`。`N`・`midi`・`interval`・`motion`)
+- 書法コア(綴り・音程): 共通化済み(dojo-shared core 0.9.0 の `pitch.js`。`N`・`midi`・`interval`・`motion`)
+- 書法コア(楽譜データ): `toScore`・`fromScore` で行き来できる(core 0.9.0 の `score.js`)。アプリの画面と保存はまだ GR の形のまま
 - 書法コア(判定): 声部対の規則6つは共通化済み(core の `judge`、ruleset `strict-2v`)。ほかの規則と採点(`grade`)は独自実装(`js/engine.js`)
 - 楽譜の浄書: 独自実装(VexFlow 5 を同梱。リハモ道場と同じファイル)
 - MIDI 入力・音(Web Audio): 独自実装

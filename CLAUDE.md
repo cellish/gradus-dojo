@@ -34,11 +34,11 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 ## ファイル構成
 
 スクリプトは `<script src>` で順に読み込む普通のスクリプトで、モジュール(import/export)ではない。
-`index.html` の読み込み順が依存関係: `vendor/vexflow-bravura.js` → 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `data/rulesets/strict-2v.js`) → `js/engine.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/app.js`。
+`index.html` の読み込み順が依存関係: `vendor/vexflow-bravura.js` → 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `data/rulesets/strict-2v.js`) → `js/engine.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/app.js`。
 
 | ファイル | 中身 |
 |---|---|
-| `js/engine.js` | **純粋な計算部**。音程 `interval`・`vInfo`、判定 `analyze`、採点 `grade`、判定の基準 `RULE_LV`・`PRESETS`、解答探索 `solve`/`solveFor`、定旋律の規則 `cfIssues`・生成 `genCF`・入力 `parseCF`、復習問題 `makeQuestion`、データ(`FUX`・`MODES`・`SPECIES`・`PATTERNS`・`RULES`・`INJECT`・`POINTS`)。`globalThis.GE` に公開し、Node では `module.exports`。 |
+| `js/engine.js` | **純粋な計算部**。音程 `interval`・`vInfo`、判定 `analyze`、楽譜データとの変換 `toScore`・`fromScore`、採点 `grade`、判定の基準 `RULE_LV`・`PRESETS`、解答探索 `solve`/`solveFor`、定旋律の規則 `cfIssues`・生成 `genCF`・入力 `parseCF`、復習問題 `makeQuestion`、データ(`FUX`・`MODES`・`SPECIES`・`PATTERNS`・`RULES`・`INJECT`・`POINTS`)。`globalThis.GE` に公開し、Node では `module.exports`。 |
 | `js/drills.js` | ドリルの出題(純粋)。`GD.make(id)`、`DRILLS`。判定は engine をそのまま使い、規則を二重に書かない。 |
 | `js/lessons.js` | 「学ぶ」タブの教材(純粋)。`GL.LESSONS`(解説・模範例・悪い例・誘導付き課題)、`build`(譜例を組み立てる)。模範例の出典と書き起こしは `docs/FUX-EXAMPLES.md`。 |
 | `js/worker.js` | `engine.js`・`drills.js` を読み込み、重い計算(solve・genCF・question・cfSolvable・drill)を別スレッドで行う。 |
@@ -46,7 +46,7 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 | `js/app.js` | 画面・操作・保存(localStorage)・音(Web Audio)・MIDI。`state`、`render`、各パネルの描画、イベント。 |
 | `css/app.css` | 見た目。色はすべて `:root` のトークン(ライト)と `prefers-color-scheme: dark` / `[data-theme]` の上書き。 |
 | `vendor/` | VexFlow 5.0.0(リハモ道場と同じファイル。編集しない)とライセンス文。 |
-| `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/pitch.js`・`src/rules.js`・`src/rules/*.js`・`data/rulesets/strict-2v.js`。 |
+| `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/pitch.js`・`src/time.js`・`src/score.js`・`src/rules.js`・`src/rules/*.js`・`data/rulesets/strict-2v.js`。 |
 | `THIRD_PARTY_NOTICES.md` | 同梱・利用している他者の著作物。ライブラリやフォントを足したらここにも書く。 |
 | `test/engine.test.js` | 計算部のテスト。`node test/engine.test.js`。 |
 | `docs/legacy/gradus-v5.html` | 分割前の1ファイル版(v5)。参照用。編集しない。 |
@@ -97,7 +97,8 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 ## 書法コア(dojo-shared)
 
 - 使っている版: **core 0.9.0**(`vendor/dojo-shared/core/VERSION`)。親フォルダの `dojo-shared/core/` からコピーしたもの。
-- 使っているもの: `pitch.js`(`N`・`midi`・`interval`・`motion` の中身)と、規則エンジン `rules.js`・`rules/*.js`・ruleset `data/rulesets/strict-2v.js`(声部対の規則6つ。`analyze` の `coreView` が判定の入力を作り、`fromCore` が結果を GR の形に戻す)。
+- 使っているもの: `pitch.js`(`N`・`midi`・`interval`・`motion` の中身)、楽譜データ `time.js`・`score.js`(`toScore`・`fromScore`。下)、規則エンジン `rules.js`・`rules/*.js`・ruleset `data/rulesets/strict-2v.js`(声部対の規則6つ。`analyze` の `coreView` が判定の入力を作り、`fromCore` が結果を GR の形に戻す)。
+- **楽譜データとの変換**(engine.js の `toScore(g)`・`fromScore(score)`。T26): GR の形 `{sp, cf, above, cp, rhythm, ties}` ⇔ コアの楽譜データ(dojo-score/1)。保存形式 `gradus-v3` は変えない。4/4・4分音符 = 1、対旋律はスロットごとの Event(休符と空の optRest は `[]`、未入力は `null`、タイで続く側は `tieFrom`)、定旋律は小節ごとの全音符。元の `sp`・`rhythm`・`ties` は `meta.gradus` に入れる(配列は音の並びだけでは元に戻らない所があるため)。`meta.gradus` が無い楽譜(MusicXML から読んだものなど)は音の並びから類・リズム型・タイを決める(第2類とタイの無い第4類のように音の並びが同じものは小さい類になる)。`cp` のうち書けないスロットの値は運ばない。`chord.js`・`musicxml.js` もコピーしてあるが、アプリは読み込まない(テストだけが使う)
 - 規則 id はコアと同じ(`contrary`・`leap`・`ambitus` など)。旧 id は ruleset の `legacyId` にあり、`RENAMED`(engine.js)が保存データの移行に使う。
 - **コアのコピーは直接編集しない。直すときは `dojo-shared` で直して版を上げ、コピーし直す。** アプリの都合はコアの外(engine.js の包み)で吸収する。
 - 取り込み直す手順: `dojo-shared/core/` の `VERSION`・`CHANGELOG.md`・`src/`(`src/rules/` を含む。`.gitkeep` などは要らない)・`data/rulesets/strict-2v.js` と `.json` を `vendor/dojo-shared/core/` に上書きでコピー → 新しく読み込むファイルを `index.html`・`js/worker.js` の `importScripts`・`sw.js` の `SHELL` に足す → `sw.js` の `CACHE` を上げる → `node test/engine.test.js` と画面の確認。コピーとアプリの変更は、dojo-shared の変更とは別のコミット。

@@ -24,7 +24,19 @@ function ctxOf(sp, cf, above, cp, rhythm = [], ties = []) {
   return { sp, cf, above, slots: S, vals: G.valsOf(S, cp), rhythm, ties };
 }
 
-function record() {
+/* record(opts)
+ *   opts.through  GR の形 {sp, cf, above, cp, rhythm, ties} を受け取り GR の形を返す関数。判定(1・2)の前に通す
+ *                 (楽譜データを通して元に戻した形でも同じ記録になることを確かめるため。T26)
+ *   opts.only     作る部分の名前の配列(例 ['analyze', 'lessons'])。省くと全部 */
+function record(opts = {}) {
+  const want = (k) => !opts.only || opts.only.includes(k);
+  // GR の形を through に通し、スロットと値を作り直す
+  const via = (c, cp) => {
+    if (!opts.through) return c;
+    const g = opts.through({ sp: c.sp, cf: c.cf, above: c.above, cp, rhythm: c.rhythm, ties: c.ties });
+    const S = G.buildSlots(g.sp, g.cf.length, g.rhythm, g.ties);
+    return { sp: g.sp, cf: g.cf, above: g.above, slots: S, vals: G.valsOf(S, g.cp), rhythm: g.rhythm, ties: g.ties };
+  };
   const saveRandom = Math.random, saveNow = performance.now;
   // 時計: 呼ぶたびに 0.05ms 進む(時間の上限で打ち切る処理も、毎回同じ所で止まる)
   const fix = (seed) => { Math.random = rng(seed); let t = 0; performance.now = () => (t += 0.05); };
@@ -33,7 +45,7 @@ function record() {
     const out = { texts, analyze: [], lessons: [], solve: [], questions: [], cf: [], drills: [] };
     // 1) 乱数の対旋律(全定旋律 × 第1〜5類 × 上下 × 3)。既定と lenient の判定、採点
     const rand = rng(20261128);
-    for (const [mode] of G.FUX) {
+    if (want('analyze')) for (const [mode] of G.FUX) {
       const cf = G.FUX_NOTES[mode];
       for (const sp of [1, 2, 3, 4, 5]) for (const above of [true, false]) for (let k = 0; k < 3; k++) {
         const rhythm = sp === 5 ? G.defaultRhythm(cf.length) : [];
@@ -49,21 +61,23 @@ function record() {
           cp[G.skey(s)] = { s: st, a: rand() < 0.12 ? (rand() < 0.5 ? 1 : -1) : 0 };
           prev = st;
         }
-        const c = { sp, cf, above, slots: S, vals: G.valsOf(S, cp), rhythm, ties };
+        const c = via({ sp, cf, above, slots: S, vals: G.valsOf(S, cp), rhythm, ties }, cp);
         const r = G.analyze(c);
         out.analyze.push({ mode, sp, above, k, cp: cpStr(cp), rhythm, ties, result: summary(r), grade: gradeOf(G.grade(r, c)),
           lenient: G.analyze(Object.assign({}, c, { levels: G.PRESETS.lenient.levels })).issues.map((x) => [x.id, x.lv, x.cols]) });
       }
     }
     // 2) 「学ぶ」の模範例と悪い例
-    for (const sp of [1, 2, 3, 4, 5]) {
+    const built = (b) => via(b, b.cp);
+    if (want('lessons')) for (const sp of [1, 2, 3, 4, 5]) {
       const les = L.LESSONS[sp];
-      les.examples.forEach((ex, i) => out.lessons.push({ sp, ex: i, result: summary(L.analyzeBuilt(L.build(sp, ex))) }));
-      les.bad.forEach((bd, i) => out.lessons.push({ sp, bad: i, result: summary(L.analyzeBuilt(L.build(sp, les.examples[bd.ex], bd.change))) }));
+      les.examples.forEach((ex, i) => out.lessons.push({ sp, ex: i, result: summary(L.analyzeBuilt(built(L.build(sp, ex)))) }));
+      les.bad.forEach((bd, i) => out.lessons.push({ sp, bad: i, result: summary(L.analyzeBuilt(built(L.build(sp, les.examples[bd.ex], bd.change)))) }));
     }
     // 3) 解答探索(全定旋律 × 第1〜5類 × 上下)
     let seed = 1;
-    for (const [mode] of G.FUX) for (const sp of [1, 2, 3, 4, 5]) for (const above of [true, false]) {
+    if (!want('solve')) seed += G.FUX.length * 10;   // 飛ばしても、後の部分の乱数の種は同じにする
+    else for (const [mode] of G.FUX) for (const sp of [1, 2, 3, 4, 5]) for (const above of [true, false]) {
       fix(seed++);
       const cf = G.FUX_NOTES[mode], rh = sp === 5 ? G.defaultRhythm(cf.length) : [];
       const sol = G.solveFor(sp, cf, above, rh, [], 300);
@@ -71,14 +85,16 @@ function record() {
     }
     // 4) 復習の出題(INJECT の全規則)
     for (const rule of Object.keys(G.INJECT)) {
+      if (!want('questions')) { seed++; continue; }
       fix(seed++);
       const q = G.makeQuestion(rule);
       out.questions.push(q ? { rule, sp: q.sp, above: q.above, cf: q.cf.map(noteStr).join(' '), cp: cpStr(q.cp), answer: cpStr(q.answer), target: q.target, lv: q.lv } : { rule, q: null });
     }
     // 5) 定旋律の生成
-    for (const mode of Object.keys(G.MODES)) { fix(seed++); const c = G.genCF(mode, 10); out.cf.push({ mode, cf: c ? c.map(noteStr).join(' ') : null }); }
+    for (const mode of Object.keys(G.MODES)) { if (!want('cf')) { seed++; continue; } fix(seed++); const c = G.genCF(mode, 10); out.cf.push({ mode, cf: c ? c.map(noteStr).join(' ') : null }); }
     // 6) ドリル
     for (const d of GD.DRILLS) for (let k = 0; k < 3; k++) {
+      if (!want('drills')) { seed++; continue; }
       fix(seed++);
       const q = GD.make(d.id);
       out.drills.push({ id: d.id, k, prompt: q.prompt, choices: q.choices, explain: q.explain });

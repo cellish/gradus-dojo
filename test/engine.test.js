@@ -317,4 +317,103 @@ t('baseline: analyze, solver, questions and drills match the record (fixed rando
     got[k].forEach((x,i)=>assert.deepEqual(x,want[k][i],`${k}[${i}]`));
   }
 });
+/* ---- score data (T26): GR の形 ⇔ コアの楽譜データ ---- */
+const SC=require('../vendor/dojo-shared/core/src/score.js');
+const MX=require('../vendor/dojo-shared/core/src/musicxml.js');
+const L=require('../js/lessons.js');
+const jsonArr=a=>Array.from(Array.isArray(a)?a:[],x=>x===undefined?null:x);
+const grOf=(sp,cf,above,cp,rhythm=[],ties=[])=>({sp,cf,above,cp,rhythm,ties});
+const slotShape=g=>G.buildSlots(g.sp,g.cf.length,g.rhythm,g.ties).map(s=>[s.m,s.b,s.dur,!!s.rest,!!s.optRest&&g.sp!==1,s.tiedFrom,s.tieTo]);
+// 1つの GR の形を往復させて確かめる。戻り値は楽譜データから戻した GR の形
+function roundTrip(g,label,stats){
+  const sc=G.toScore(g);
+  assert.deepEqual(JSON.parse(JSON.stringify(sc)),sc,`${label}: JSON で保存できる`);
+  assert.deepEqual(SC.validate(sc),[],`${label}: 楽譜データの検査`);
+  const back=G.fromScore(JSON.parse(JSON.stringify(sc)));
+  assert.deepEqual(back.warnings,[],label);
+  assert.deepEqual(back.data,{sp:g.sp,cf:g.cf,above:g.above,cp:g.cp,rhythm:jsonArr(g.rhythm),ties:jsonArr(g.ties)},label);
+  // meta.gradus が無くても(MusicXML から読んだ楽譜など)、同じスロットと音に戻る。類は、音の並びが同じなら小さい類になる
+  const bare=JSON.parse(JSON.stringify(sc));delete bare.meta.gradus;
+  const inf=G.fromScore(bare);
+  assert.deepEqual(inf.warnings,[],label+' (meta なし)');
+  assert.deepEqual(inf.data.cp,g.cp,label+' (meta なし)');
+  assert.deepEqual(slotShape(inf.data).map(x=>x.slice(0,4).concat(x.slice(5))),slotShape(g).map(x=>x.slice(0,4).concat(x.slice(5))),label+' (meta なし)');
+  assert(inf.data.sp<=g.sp,label);
+  if(stats){stats.n++;if(inf.data.sp!==g.sp)stats.smaller++;}
+  return back.data;
+}
+const parseCp=str=>{const cp={};if(str)for(const kv of str.split(' ')){const [k,v]=kv.split('=');cp[k]=G.N(v);}return cp;};
+
+t('score data: tasks, lesson models and bad examples, solver answers go GR → score → GR unchanged',()=>{
+  const stats={n:0,smaller:0};
+  // 全練習の課題(全定旋律 × 第1〜5類 × 上下。まだ何も書いていない形。第5類は既定のリズム、第4類は既定のタイ)
+  for(const [mode] of G.FUX)for(const sp of [1,2,3,4,5])for(const above of [true,false]){
+    const cf=G.FUX_NOTES[mode];
+    roundTrip(grOf(sp,cf,above,{},sp===5?G.defaultRhythm(cf.length):[],[]),`課題 ${mode} sp${sp}`,stats);
+  }
+  // 「学ぶ」の模範例と悪い例
+  for(const sp of [1,2,3,4,5]){const les=L.LESSONS[sp];
+    les.examples.map(ex=>L.build(sp,ex)).concat(les.bad.map(bd=>L.build(sp,les.examples[bd.ex],bd.change)))
+      .forEach((b,i)=>roundTrip(grOf(sp,b.cf,b.above,b.cp,b.rhythm,b.ties),`学ぶ sp${sp} #${i}`,stats));}
+  // 解答探索の答え(記録の solve)
+  const rec=JSON.parse(require('fs').readFileSync(__dirname+'/baseline/record.json','utf8'));
+  for(const x of rec.solve)if(x.sol){const cf=G.FUX_NOTES[x.mode];
+    roundTrip(grOf(x.sp,cf,x.above,parseCp(x.sol),x.sp===5?G.defaultRhythm(cf.length):[],[]),`解答 ${x.mode} sp${x.sp}`,stats);}
+  assert(stats.n>=140,`少ない: ${stats.n}`);
+});
+
+t('score data: random answers through score data keep the analyze record (test/baseline)',()=>{
+  const want=JSON.parse(require('fs').readFileSync(__dirname+'/baseline/record.json','utf8'));
+  const stats={n:0,smaller:0};
+  const got=JSON.parse(JSON.stringify(require('./baseline/run.js').record({only:['analyze','lessons'],through:g=>roundTrip(g,`${g.sp} ${g.above}`,stats)})));
+  for(const k of ['analyze','lessons']){
+    assert.equal(got[k].length,want[k].length,k);
+    got[k].forEach((x,i)=>assert.deepEqual(x,want[k][i],`${k}[${i}]`));
+  }
+  assert(stats.n>=200,`少ない: ${stats.n}`);
+});
+
+t('score data: through MusicXML (core musicxml.js) and back, the slots and notes are the same; unentered notes come back unentered',()=>{
+  let n=0,empties=0;
+  const check=(g,label)=>{
+    const sc=G.toScore(g),w=MX.toMusicXML(sc);
+    const r=MX.fromMusicXML(w.xml,{roles:{cp:'answer',cf:'given'}});
+    assert.deepEqual(r.warnings,[],label);
+    const back=G.fromScore(r.score);
+    assert(back.warnings.every(x=>x.code==='emptyAsRest'),label);
+    empties+=back.warnings.length;
+    // 未入力は休符として書かれ(D31 ①)、読むと未入力に戻る(タイで続く側は数えない)
+    assert(back.warnings.length<=w.warnings.filter(x=>x.code==='unentered').length,label);
+    // meta.gradus(類・リズム型・タイの配列)は MusicXML に入らない(読むと音の並びから決める)
+    assert(w.warnings.every(x=>x.code==='unentered'||(x.code==='meta'&&x.field==='gradus')),label);
+    assert.deepEqual(back.data.cp,g.cp,label);
+    assert.equal(back.data.above,g.above,label);
+    assert.deepEqual(back.data.cf,g.cf,label);
+    n++;
+  };
+  for(const sp of [1,2,3,4,5]){const les=L.LESSONS[sp];
+    les.examples.forEach((ex,i)=>{const b=L.build(sp,ex);check(grOf(sp,b.cf,b.above,b.cp,b.rhythm,b.ties),`学ぶ sp${sp} #${i}`);});}
+  require('./baseline/run.js').record({only:['analyze'],through:g=>{check(g,`乱数 sp${g.sp}`);return g;}});
+  assert(n>=180&&empties>=50,`少ない: ${n}, 未入力 ${empties}`);
+});
+
+t('score data: fromScore refuses what is not a Gradus exercise, and reads empty notes as unentered',()=>{
+  const cf=G.FUX_NOTES.dorian,g=grOf(2,cf,true,{'1:0':G.N('A4'),'1:2':G.N('C5')});
+  const sc=G.toScore(g);
+  const bad=(f,re)=>{const x=JSON.parse(JSON.stringify(sc));f(x);assert.throws(()=>G.fromScore(x),re);};
+  bad(x=>x.parts.push({id:'x',role:'reference',events:[]}),/声部が2つでない/);
+  bad(x=>{x.meter=[{from:[0,1],beats:3,beatType:4}];},/4\/4/);
+  bad(x=>{x.parts[1].events[0].dur=[2,1];},/全音符1つでない/);
+  bad(x=>{x.parts[1].events[0].pitches=[{step:29,alter:2}];},/臨時記号/);
+  bad(x=>{x.parts[0].events.splice(3,1);delete x.meta.gradus;},/どの類/);
+  // meta.gradus が音の並びと合わなければ、音の並びから決めて warnings に出す
+  const m=JSON.parse(JSON.stringify(sc));m.meta.gradus.sp=3;
+  const r=G.fromScore(m);assert.equal(r.data.sp,2);assert.deepEqual(r.warnings.map(x=>x.code),['metaIgnored']);
+  // 休符になった音(MusicXML の書き出しで未入力を休符にしたもの)は未入力
+  const e=JSON.parse(JSON.stringify(sc));e.parts[0].events[2].pitches=[];
+  const r2=G.fromScore(e);assert.deepEqual(r2.warnings.map(x=>x.code),['emptyAsRest']);assert.equal(r2.data.cp['1:0'],undefined);
+  // 第2類の頭の空の optRest は休符のまま書き、読むと何も無い(警告もない)
+  assert.deepEqual(sc.parts[0].events[0].pitches,[]);
+  assert.deepEqual(G.fromScore(sc).warnings,[]);
+});
 console.log(`${pass} tests passed`);

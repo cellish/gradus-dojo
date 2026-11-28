@@ -8,6 +8,8 @@ const SHELL = [
   './manifest.webmanifest',
   './css/app.css',
   './vendor/dojo-shared/core/src/pitch.js',
+  './vendor/dojo-shared/core/src/time.js',
+  './vendor/dojo-shared/core/src/score.js',
   './vendor/dojo-shared/core/src/rules.js',
   './vendor/dojo-shared/core/src/rules/motion.js',
   './vendor/dojo-shared/core/src/rules/melodic.js',
