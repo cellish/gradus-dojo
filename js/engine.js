@@ -571,7 +571,9 @@ function readStore(get){
  *     タイで続くスロットは tieFrom(音は元のスロットの音)、タイの元は tieNext。
  *   meta.gradus = {sp, rhythm, ties}: リズム型・タイの配列は、音の並びだけでは元の配列に戻らない所がある
  *     (最後の小節のリズム型、最後の2小節のタイ、休符どうしのタイなど)ので、元の配列を持たせる。
- * fromScore(score) → {data: {sp, cf, above, cp, rhythm, ties}, warnings: [{code, …}]}。GR の形にできなければ例外。
+ * fromScore(score, opts) → {data: {sp, cf, above, cp, rhythm, ties}, warnings: [{code, …}], candidates: [類…]}。GR の形にできなければ例外。
+ *   candidates は、meta.gradus を使わずに音の並びだけで合う類の一覧(小さい順。T26 のメモ ①・DESIGN 4.5: 2つ以上なら利用者に選ばせる)。
+ *   opts.sp を渡すと、その類が合えばその類で読む(合わなければ例外)。
  *   meta.gradus があり、それで作ったスロットが楽譜の音の並びと合えば、その sp・rhythm・ties を使う。
  *   無ければ(MusicXML から読んだ楽譜など)音の並びから決める: 類は第1類から順に合うものを採る(第2類と、タイの無い第4類・
  *   頭が休符で2分音符だけの第5類は音の並びが同じなので、小さい類になる)。リズム型は小節ごとに型の一覧から合うもの。
@@ -616,7 +618,8 @@ function guessRhythm(evs,n){
   }
   return r;
 }
-function fromScore(score){
+function fromScore(score,opts){
+  opts=opts||{};
   const warnings=[],warn=(code,x)=>warnings.push(Object.assign({code},x||{}));
   if(!score||score.schema!=='dojo-score/1'||!Array.isArray(score.parts))throw new Error('楽譜データ(dojo-score/1)でない');
   if(score.parts.length!==2)throw new Error(`声部が2つでない(${score.parts.length})`);
@@ -643,7 +646,11 @@ function fromScore(score){
       return !last||(last.pitches&&!last.pitches.length)?true:!!last.tieNext;}):[];   // 休符で終わる小節はタイが分からないので、GR の既定(タイあり)
     tries.push({sp,rhythm:sp===5?guessRhythm(evs,n):[],ties});
   }
-  const hit=tries.find(x=>slotsFit(buildSlots(x.sp,n,x.rhythm,x.ties),evs));
+  const fits=tries.filter(x=>slotsFit(buildSlots(x.sp,n,x.rhythm,x.ties),evs));
+  const candidates=fits.filter(x=>!x.meta).map(x=>x.sp);
+  let hit=fits[0];
+  if(opts.sp!=null){hit=fits.find(x=>x.sp===opts.sp);   // meta.gradus が同じ類なら、そのリズム型・タイ(tries の先頭)
+    if(!hit)throw new Error(`対旋律の音の並びが、第${opts.sp}類のスロットと合わない`);}
   if(!hit)throw new Error('対旋律の音の並びが、どの類のスロットとも合わない');
   if(mg&&!hit.meta)warn('metaIgnored',{sp:mg.sp});
   const S=buildSlots(hit.sp,n,hit.rhythm,hit.ties),cp={};
@@ -660,7 +667,7 @@ function fromScore(score){
     if(!okAlter(ps[0])){warn('alter',{slot:i});return;}
     cp[skey(s)]={s:ps[0].step,a:ps[0].alter};
   });
-  return {data:{sp:hit.sp,cf,above,cp,rhythm:hit.rhythm,ties:hit.ties},warnings};
+  return {data:{sp:hit.sp,cf,above,cp,rhythm:hit.rhythm,ties:hit.ties},warnings,candidates};
 }
 
 function solveFor(sp,cf,above,rhythm,ties,ms){

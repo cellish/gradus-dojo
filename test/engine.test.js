@@ -417,4 +417,15 @@ t('score data: fromScore refuses what is not a Gradus exercise, and reads empty 
   assert.deepEqual(sc.parts[0].events[0].pitches,[]);
   assert.deepEqual(G.fromScore(sc).warnings,[]);
 });
+t('score data: fromScore returns the species that fit the notes, and reads with a chosen one (T33)',()=>{
+  const cf=G.FUX_NOTES.dorian,n=cf.length;
+  // 第2類の解答(頭の休符と2分音符)は、タイの無い第4類・2分音符だけの第5類とも音の並びが同じ
+  const S2=G.buildSlots(2,n,[],[]),cp={};S2.filter(G.editable).forEach((s,k)=>{if(!s.optRest)cp[G.skey(s)]=G.N(k%2?'A4':'F4');});
+  const sc=G.toScore({sp:2,cf,above:true,cp,rhythm:[],ties:[]});delete sc.meta.gradus;
+  const r=G.fromScore(sc);assert.equal(r.data.sp,2);assert(r.candidates.length>=2&&r.candidates[0]===2,JSON.stringify(r.candidates));
+  const r4=G.fromScore(sc,{sp:4});assert.equal(r4.data.sp,4);assert(r4.data.ties.slice(0,n-2).every(x=>x===false),JSON.stringify(r4.data.ties));
+  assert.throws(()=>G.fromScore(sc,{sp:3}),/第3類/);
+  // meta.gradus があれば一覧はそのまま、data はその類
+  const m=G.toScore({sp:2,cf,above:true,cp,rhythm:[],ties:[]});const rm=G.fromScore(m);assert.equal(rm.data.sp,2);assert.deepEqual(rm.candidates,r.candidates);
+});
 console.log(`${pass} tests passed`);
