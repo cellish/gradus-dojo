@@ -24,11 +24,14 @@
  *     { voices: [ { id, name, role } ], columns: [ { t, notes, attack, ev } ] }
  *     ev[v] はその時点で声部 v に鳴っている Event の番号(parts[v].events の添字。無ければ null)
  *     judge は列に ev があると、Issue の refs に { part, ev } も足す({ col, voice } も残す。D28 ①)
+ *     0.11.0 から、列に pos(小節の頭からの位置)・strong(小節の頭 = 拍頭か)、楽譜に調があれば key(その時点の調。keyAt)、
+ *     和音があれば chord(その時点の和音の綴り。chord.js の chordSpelling。和音が無い所は null)も付き、
+ *     View に key(最初の調)と、opts.species(類 1〜5)があれば species も付く(和音と調を使う規則 rules/harmonic.js 用)
  * 読み込み順: pitch.js → time.js → … → score.js(chord.js があれば和音の種類も検査する)
  */
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
-  const deps = isNode ? Object.assign({}, require('./pitch.js'), require('./time.js'), require('./chord.js')) : root.DojoCore;
+  const deps = isNode ? Object.assign({}, require('./pitch.js'), require('./time.js'), require('./key.js'), require('./chord.js')) : root.DojoCore;
   if (!deps || !deps.formatPitch || !deps.frac) throw new Error('score.js は pitch.js と time.js の後に読み込む');
   const ns = factory(deps);
   if (isNode) module.exports = ns;
@@ -36,7 +39,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
 
-  const version = '0.9.0';
+  const version = '0.11.0';
   const SCHEMA = 'dojo-score/1';
   const ROLES = ['given', 'answer', 'reference'];
   const MODES = ['major', 'minor'];
@@ -241,7 +244,21 @@
       if (p.name !== undefined) v.name = clone(p.name);
       return v;
     });
-    return { voices, columns: cols };
+    // 拍の位置・調・和音(和音と調を使う規則のため。声部の音だけを見る規則は使わない)
+    const keys = score.keys || [], chords = score.chords || [];
+    if (keys.length && !C.keyAt) throw new Error('columns: 調のある楽譜には key.js が要る');
+    if (chords.length && !C.chordSpelling) throw new Error('columns: 和音のある楽譜には chord.js(と data/chord-qualities.js)が要る');
+    for (const col of cols) {
+      const bp = C.barPosition(col.t, score.meter);
+      col.pos = bp.pos;
+      col.strong = C.eq(bp.pos, 0);
+      if (keys.length) { const k = C.keyAt(score, col.t); if (k) col.key = clone(k); }
+      if (chords.length) { const ch = chordAt(score, col.t); col.chord = ch ? C.chordSpelling(ch) : null; }
+    }
+    const view = { voices, columns: cols };
+    if (keys.length) { const k0 = C.keyAt(score, cols.length ? cols[0].t : [0, 1]) || keys[0].key; view.key = clone(k0); }
+    if (opts && opts.species !== undefined) view.species = opts.species;
+    return view;
   }
 
   /* voicePairs(score, kind?, { parts? }) → [ [上の声部の id, 下の声部の id], … ]
@@ -269,6 +286,65 @@
       return clone(c);
     }
     return null;
+  }
+
+  /* autoClefs(score, partId, { ignoreExplicit }) → [ { bar, clef: 'treble' | 'bass' }, … ](bar は 0 から。最初は bar 0)
+   *   声部の音域から音部記号を選ぶ(MusicXML の書き出し・浄書用)。Part に clef があればそれだけを返す(ignoreExplicit で無視)。
+   *   小節ごとに、ト音記号とヘ音記号で要る加線の本数を数え(GR の js/score.js の pickClef と同じ数え方)、
+   *   「加線の合計 + 切り替え1回につき CLEF_CHANGE_COST 本」が最も少ない並びを選ぶ。1つの音部記号は CLEF_MIN_BARS 小節以上続ける
+   *   (頻繁に変えない。切り替えは小節の頭だけ)。切り替えが無く、両方の合計が同じなら、平均の音高が中央ハより下ならヘ音記号 */
+  const CLEF_STAFF = { treble: { bot: 30, top: 38 }, bass: { bot: 18, top: 26 } };   // 第1線・第5線の音(step)。E4–F5、G2–A3
+  const CLEF_CHANGE_COST = 3, CLEF_MIN_BARS = 4;
+  function ledgerLines(step, clef) {
+    const c = CLEF_STAFF[clef];
+    if (step > c.top + 1) return Math.floor((step - c.top) / 2);
+    if (step < c.bot - 1) return Math.floor((c.bot - step) / 2);
+    return 0;
+  }
+  function autoClefs(score, partId, opts) {
+    checkScore(score);
+    const p = score.parts.find((x) => x.id === partId);
+    if (!p) throw new Error(`autoClefs: 声部 ${partId} が無い`);
+    if (p.clef && !(opts && opts.ignoreExplicit)) return [{ bar: 0, clef: p.clef }];
+    const steps = [], cost = [];   // cost[bar] = [ト音記号の加線, ヘ音記号の加線]
+    for (const e of p.events) {
+      if (!e.pitches || !e.pitches.length) continue;
+      const bar = C.barOf(e.t, score.meter);
+      while (cost.length <= bar) cost.push([0, 0]);
+      for (const x of e.pitches) { steps.push(x.step); cost[bar][0] += ledgerLines(x.step, 'treble'); cost[bar][1] += ledgerLines(x.step, 'bass'); }
+    }
+    const NAMES = ['treble', 'bass'];
+    const avgClef = steps.length && steps.reduce((a, x) => a + x, 0) / steps.length < 28 ? 1 : 0;
+    const n = cost.length;
+    if (n === 0) return [{ bar: 0, clef: NAMES[avgClef] }];
+    // 状態: [音部記号, 今の音部記号が続いた小節数(CLEF_MIN_BARS で頭打ち), 切り替えたか]。値は [費用, 切り替えの回数, 道筋]
+    const L = CLEF_MIN_BARS;
+    let states = new Map();
+    const put = (m, key, v) => { const o = m.get(key); if (!o || v[0] < o[0] || (v[0] === o[0] && v[1] < o[1])) m.set(key, v); };
+    for (const c of [0, 1]) put(states, `${c},1,0`, [cost[0][c], 0, [c]]);
+    for (let i = 1; i < n; i++) {
+      const next = new Map();
+      for (const [key, v] of states) {
+        const [c, r, sw] = key.split(',').map(Number);
+        put(next, `${c},${Math.min(r + 1, L)},${sw}`, [v[0] + cost[i][c], v[1], v[2].concat(c)]);
+        if (r >= L) put(next, `${1 - c},1,1`, [v[0] + cost[i][1 - c] + CLEF_CHANGE_COST, v[1] + 1, v[2].concat(1 - c)]);
+      }
+      states = next;
+    }
+    let best = null;
+    for (const [key, v] of states) {
+      const [, r, sw] = key.split(',').map(Number);
+      if (sw && r < L) continue;   // 最後の音部記号も CLEF_MIN_BARS 小節以上
+      if (!best || v[0] < best[0] || (v[0] === best[0] && v[1] < best[1])) best = v;
+    }
+    let path = best[2];
+    if (best[1] === 0) {
+      const tot = [0, 1].map((c) => cost.reduce((a, x) => a + x[c], 0));
+      path = path.map(() => (tot[0] === tot[1] ? avgClef : tot[0] < tot[1] ? 0 : 1));
+    }
+    const out = [];
+    path.forEach((c, bar) => { if (!out.length || out[out.length - 1].clef !== NAMES[c]) out.push({ bar, clef: NAMES[c] }); });
+    return out;
   }
 
   /* diff(a, b) → [ { kind, change: 'added' | 'removed' | 'changed', part?, t?, a, b }, … ](同じなら空)
@@ -315,6 +391,6 @@
 
   return {
     version,
-    createScore, addPart, addEvent, validate, columns, voicePairs, chordAt, diff, eventsOf,
+    createScore, addPart, addEvent, validate, columns, voicePairs, chordAt, diff, eventsOf, autoClefs,
   };
 });

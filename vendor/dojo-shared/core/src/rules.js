@@ -11,6 +11,13 @@
  *   notes[v] は列の時点で鳴っている音(タイで続く音も入れる)。null は休符か未入力。
  *   attack[v] はその列で打鍵するか(タイで続く音・休符は false。未入力でも打鍵する位置なら true)。省くと全部 true。
  *   楽譜データからは score.js の columns(score) で作る。その View の列には t(位置)と ev(各声部の Event の番号)も付く。
+ *   和音と調を使う規則(rules/harmonic.js)のために、任意で次も持てる(無ければその規則は何も出さない):
+ *     view.key            Key { tonic, mode }(曲全体の調)。columns[i].key があればその列はそちら(転調)
+ *     columns[i].chord    その列の和音 { id, root, tones, seventh }。id は和音を区別する文字列(同じ id なら同じ和音が続いている)、
+ *                         root・seventh は PitchClass(seventh は無ければ null)、tones は構成音の PitchClass の配列(綴りつき)。
+ *                         third・fifth・bass・name もあれば使う(chord.js の chordSpelling が作る形。0.11.0)
+ *     columns[i].strong   拍頭(小節の頭)の列か(0.11.0)。省くと拍頭とみなす(和音ごとに1列の VL など)
+ *     view.species        類別対位法の類 1〜5(0.11.0。非和声音の許す形 nct が使う)。省くと第5類
  *
  * 判定の結果(Issue。review 4.2)
  *   { rule, level: 'error' | 'warn', refs: [ { col, voice }, … ], span: { from, to },
@@ -32,7 +39,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C, readRuleset) {
   'use strict';
 
-  const version = '0.9.0';
+  const version = '0.11.0';
   const LEVELS = ['error', 'warn'];
   const OVERRIDES = ['error', 'warn', 'off'];
   const ROLES = ['answer', 'given', 'reference'];
@@ -125,8 +132,18 @@
       if (!isObj(c) || !Array.isArray(c.notes) || c.notes.length !== n) throw new TypeError(`columns[${i}].notes の長さが voices と違う`);
       c.notes.forEach((p, v) => { if (p !== null && !C.isPitch(p)) throw new TypeError(`columns[${i}].notes[${v}] が音高でない`); });
       if (c.attack !== undefined && (!Array.isArray(c.attack) || c.attack.length !== n)) throw new TypeError(`columns[${i}].attack の長さが voices と違う`);
+      if (c.key !== undefined && !isKeyLike(c.key)) throw new TypeError(`columns[${i}].key が調でない`);
+      if (c.chord !== undefined && c.chord !== null) {
+        const h = c.chord;
+        if (!isObj(h) || typeof h.id !== 'string' || !C.isPitchClass(h.root) || !Array.isArray(h.tones) || !h.tones.every(C.isPitchClass) ||
+          !(h.seventh === null || h.seventh === undefined || C.isPitchClass(h.seventh))) throw new TypeError(`columns[${i}].chord が和音の形 { id, root, tones, seventh } でない`);
+      }
     });
+    if (view.key !== undefined && view.key !== null && !isKeyLike(view.key)) throw new TypeError('View の key が調でない');
+    view.columns.forEach((c, i) => { if (c.strong !== undefined && typeof c.strong !== 'boolean') throw new TypeError(`columns[${i}].strong が真偽値でない`); });
+    if (view.species !== undefined && ![1, 2, 3, 4, 5].includes(view.species)) throw new TypeError(`View の species が 1〜5 でない: ${view.species}`);
   }
+  const isKeyLike = (k) => isObj(k) && C.isPitchClass(k.tonic) && (k.mode === 'major' || k.mode === 'minor');
 
   function makeCtx(view) {
     const n = view.voices.length, memos = Object.create(null);
@@ -167,6 +184,7 @@
   }
   function fmtVar(x, lang, opts) {
     if (C.isPitch(x)) return C.formatPitch(x, { style: (opts && opts.noteStyle) || 'unicode' });
+    if (C.isPitchClass(x)) return C.formatPitchClass(x, { style: (opts && opts.noteStyle) || 'unicode' });
     if (isObj(x)) return x[lang] !== undefined ? x[lang] : (x.ja !== undefined ? x.ja : '');
     return String(x);
   }

@@ -21,7 +21,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C, readTable) {
   'use strict';
 
-  const version = '0.9.0';
+  const version = '0.11.0';
   const LETTERS = 'CDEFGAB';
   const ACC = { '': 0, '#': 1, '♯': 1, 'b': -1, '♭': -1 };
 
@@ -113,6 +113,37 @@
     return q.tones.map((t) => (r + t) % 12);
   }
 
+  /* 和音の綴り(判定の入力 View の columns[i].chord。rules.js の先頭のコメント)。
+   *   { id, name, root, bass, tones, third, fifth, seventh, quality }
+   *   tones は構成音の PitchClass(綴りつき。種類表の toneNames の度数から文字を決める。B♭7 の第7音は A♭)、
+   *   third・fifth・seventh はその音(無ければ null)、bass は分数コードのベース(無ければ null)、
+   *   id は ascii のコード名(同じ id なら同じ和音)、name は表示のコード名 */
+  const NAT_PC = [0, 2, 4, 5, 7, 9, 11];
+  function degreeOf(label) {
+    if (label === 'R') return 1;
+    const m = /(\d+)$/.exec(label);
+    if (!m) throw new Error(`度数の名前が読めない: ${label}`);
+    return Number(m[1]);
+  }
+  function chordSpelling(c) {
+    const q = chordQuality(c && c.quality);
+    if (!q || !C.isPitchClass(c.root)) throw new TypeError(`コードの形ではない: ${JSON.stringify(c)}`);
+    const r = C.pitchClassNumber(c.root);
+    let third = null, fifth = null, seventh = null;
+    const tones = q.tones.map((semi) => {
+      const label = (q.toneNames && q.toneNames[semi]) || DEGREE_NAMES[semi];
+      const deg = degreeOf(label), letter = (c.root.letter + deg - 1) % 7;
+      const alter = (((r + semi - NAT_PC[letter]) % 12) + 18) % 12 - 6;
+      const pc = { letter, alter };
+      if (deg === 3) third = pc;
+      else if (deg === 5) fifth = pc;
+      else if (deg === 7) seventh = pc;
+      return pc;
+    });
+    return { id: formatChord(c, { style: 'ascii' }), name: formatChord(c), root: { letter: c.root.letter, alter: c.root.alter },
+      bass: c.bass ? { letter: c.bass.letter, alter: c.bass.alter } : null, tones, third, fifth, seventh, quality: c.quality };
+  }
+
   // 種類表に名前の無い音(和声音・テンション・アボイドのどれでもない音)の、ルートからの半音数ごとの名前(RH の FALLBACK と同じ)
   const DEGREE_NAMES = ['R', '♭9', '9', '#9', '3', '11', '#11', '5', '♭13', '13', '♭7', 'M7'];
 
@@ -135,6 +166,6 @@
   return {
     version,
     loadChordQualities, chordQuality, chordQualityIds,
-    parseQuality, parseChord, formatChord, chordTones, roleOf,
+    parseQuality, parseChord, formatChord, chordTones, chordSpelling, roleOf,
   };
 });

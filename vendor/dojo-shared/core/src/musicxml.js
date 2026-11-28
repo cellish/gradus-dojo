@@ -3,7 +3,12 @@
  * XML の読み書きは内蔵(npm・DOMParser に頼らない。ブラウザ・Worker・Node で同じに動く)。純粋な計算だけ。
  *
  * toMusicXML(score, opts)   → { xml, warnings }
+ *   opts.figurePlus   数字付き低音の「+」の書き方。'accidental'(既定。調とバスから求めた ♯・♮・𝄪。外部の楽譜ソフトは plus を表示しないことがある)
+ *                     | 'plus'(<prefix>plus</prefix> のまま。道場のアプリ間で「+」を保つとき)。D32
+ *   opts.figureLyrics 真なら、数字をバスの音の歌詞(<lyric name="figures">。数字1段ごとに1行)としても書く(Sibelius など、<figured-bass> を読まないソフト用。既定は書かない。D32)
  * fromMusicXML(text, opts)  → { score, warnings }
+ *   opts.figurePlus   'plus' なら、調の音を半音上げる臨時記号だけの数字(♯・♮・𝄪 と、その数字の前後)を「+」に読み替える(既定は書かれたまま '#'・'n'・'x')
+ *                     <lyric name="figures">(figureLyrics で書いた数字の写し)は黙って読み飛ばす
  * detectUnsupported(text)   → [ { element, count, code } ](読み込むと捨てる・変わる要素の一覧)
  *   warnings は [ { code, … } ]。読めない・書けないものは黙って捨てずにここへ出す。
  *
@@ -15,6 +20,8 @@
  *   Chord → <harmony>(<root>・<kind>・<degree>・<bass>。1つ目の声部に置く)。dur で終わる和音の後には <kind>none</kind>
  *   figures → <figured-bass>(最後の声部の、その時点で始まる音の前)。'6/5' の '/' ごとに <figure>。'#'・'b'・'n'・'+' は prefix・suffix
  *   Key → <key><fifths><mode>、Meter → <time>、tempo → <direction><sound tempo>、meta の title・source・composer → <work-title>・<source>・<creator>
+ *   音部記号: Part の clef、無ければ score.js の autoClefs で音域から選ぶ(数小節以上続くときだけ小節の頭で変える)。
+ *     読むときは、ファイルの音部記号が autoClefs と同じなら clef を持たせず、違えば clef に入れる(途中の変更は最初のものだけ)
  *   声部の id → <score-part id>(XML の名前として使えなければ P1… にして warnings)。name → <part-name>(ja・en の組なら ja)
  *   **role(課題の役割)と ruleset(版)は書かない**(D09)。読むときは opts.roles({ 声部の id: role })で与える(既定 'reference')
  * 読み込み順: pitch.js → time.js → key.js → chord.js → (data/chord-qualities.js) → score.js → musicxml.js
@@ -31,7 +38,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
 
-  const version = '0.9.0';
+  const version = '0.11.0';
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -140,8 +147,29 @@
   };
   const kindKey = (kind, degrees) => kind + '|' + degrees.map((d) => d.join(',')).sort().join(';');
   const KIND_TO_ID = Object.fromEntries(Object.entries(KINDS).map(([id, [k, ...ds]]) => [kindKey(k, ds), id]));
-  const FIG_ACC = { '#': 'sharp', '♯': 'sharp', b: 'flat', '♭': 'flat', n: 'natural', '♮': 'natural', '+': 'plus' };
-  const FIG_SYM = { sharp: '#', flat: 'b', natural: 'n', plus: '+' };
+  const FIG_ACC = { '#': 'sharp', '♯': 'sharp', b: 'flat', '♭': 'flat', n: 'natural', '♮': 'natural', x: 'double-sharp', '𝄪': 'double-sharp', '+': 'plus' };
+  const FIG_SYM = { sharp: '#', flat: 'b', natural: 'n', 'double-sharp': 'x', 'sharp-sharp': 'x', plus: '+' };
+  const FIG_SHOW = { sharp: '♯', flat: '♭', natural: '♮', 'double-sharp': '𝄪', plus: '+' };   // 歌詞として書くときの記号
+  const FIG_PART = /^([#♯b♭n♮x𝄪+]?)(\d*)([#♯b♭n♮x𝄪+]?)$/;
+  const ACC_OF = { '-1': 'flat', 0: 'natural', 1: 'sharp', 2: 'double-sharp' };   // 音の変化 → 臨時記号
+  /* 数字付き低音の「+」の音の、実際の臨時記号(VL の parseFig と同じ読み方)。求められなければ null
+   *   「+」の付いた音程(数字が無ければ3度)の音が、調の導音の文字なら導音の変化(短調は和声的短音階の導音、長調は調号どおり)、
+   *   ほかの文字なら調号から半音上げた変化。臨時記号はその音の実際の変化で書く(イ短調の E の上の + → ♯、ハ短調の G の上 → ♮、
+   *   ニ長調の A の上 → ♯) */
+  function raisedAccidental(key, bass, num) {
+    if (!key || !bass) return null;
+    const letter = (((bass.step + (num ? Number(num) : 3) - 1) % 7) + 7) % 7;
+    const lt = C.leadingTone(key);
+    const alter = letter === lt.letter ? lt.alter : C.keySignature(key).alters[letter] + 1;
+    return ACC_OF[alter] || null;
+  }
+  // その時点で最後の声部(バス)に鳴っている音(和音なら最も低い音)
+  function bassAt(score, t) {
+    const p = score.parts[score.parts.length - 1];
+    const e = p && p.events.find((x) => C.cmp(x.t, t) <= 0 && C.cmp(t, C.add(x.t, x.dur)) < 0);
+    if (!e || !e.pitches || !e.pitches.length) return null;
+    return e.pitches.reduce((a, x) => (x.step < a.step ? x : a));
+  }
   const ok = (x) => /^[A-Za-z_][\w.-]*$/.test(x);
   // fifths・mode → 主音(PitchClass)
   function tonicOf(fifths, mode) {
@@ -253,11 +281,14 @@
       }
     });
     const last = score.parts.length - 1;
+    const lyricsAt = new Map();   // 位置(JSON)→ 歌詞として書く数字の行(figureLyrics のとき)
     (score.figures || []).forEach((f, i) => {
       if (last < 0) return;
       const onset = score.parts[last].events.some((e) => C.eq(e.t, f.t));
       if (!onset) warn('figureOffset', { index: i, t: f.t });
-      zeros[last].push({ kind: 'figure', t: f.t, order: 3, node: figureNode(f.fig, warn, i) });
+      const fn = figureNode(f.fig, warn, i, opts.figurePlus === 'plus' ? null : { key: C.keyAt(score, f.t), bass: bassAt(score, f.t), t: f.t });
+      zeros[last].push({ kind: 'figure', t: f.t, order: 3, node: fn.node });
+      if (opts.figureLyrics) { if (onset) lyricsAt.set(JSON.stringify(C.toFrac(f.t)), fn.lines); else warn('figureLyric', { index: i, t: f.t }); }
     });
 
     // divisions
@@ -268,7 +299,8 @@
     meter.forEach((m) => den(m.from));
     const units = (x) => { const f = C.mul(x, div); if (f[1] !== 1) throw new Error('divisions の計算が合わない'); return f[0]; };
 
-    // 声部ごとの小節
+    // 声部ごとの小節。音部記号は Part の clef、無ければ音域から選ぶ(score.js の autoClefs。途中で変えることもある)
+    const clefPlan = score.parts.map((p) => C.autoClefs(score, p.id));
     const partNodes = score.parts.map((p, pi) => {
       const s = streams[pi], z = zeros[pi].slice().sort((a, b) => C.cmp(a.t, b.t) || a.order - b.order);
       const measures = [];
@@ -284,10 +316,10 @@
         if (k === 0 || prevMeter.beats !== bp.meter.beats || prevMeter.beatType !== bp.meter.beatType) {
           attrs.push(el('time', {}, [tx('beats', bp.meter.beats), tx('beat-type', bp.meter.beatType)]));
         }
-        if (k === 0) {
-          const clef = p.clef || autoClef(p);
-          const cd = CLEFS[clef];
-          if (!cd) warn('clef', { part: p.id, clef });
+        const clefHere = clefPlan[pi].find((x) => x.bar === k);   // 小節の頭の音部記号(最初の小節と、変える小節)
+        if (clefHere) {
+          const cd = CLEFS[clefHere.clef];
+          if (!cd) warn('clef', { part: p.id, clef: clefHere.clef });
           else attrs.push(el('clef', {}, [tx('sign', cd[0]), tx('line', cd[1]), cd[2] ? tx('clef-octave-change', cd[2]) : null]));
         }
         if (attrs.length) body.push(el('attributes', {}, attrs));
@@ -304,7 +336,8 @@
             else { warn(zz.kind === 'key' ? 'keyOffset' : 'figureOffset', { t: zz.t }); body.push(typeof zz.node === 'function' ? zz.node(null) : zz.node); }
           }
           if (it.kind === 'forward') { body.push(el('forward', {}, [tx('duration', units(it.dur)), tx('voice', 1)])); continue; }
-          body.push(...noteNodes(it, units, warn, p.id));
+          const lyr = pi === last && it.first ? lyricsAt.get(JSON.stringify(C.toFrac(it.ev.t))) : null;
+          body.push(...noteNodes(it, units, warn, p.id, lyr));
         }
         measures.push(el('measure', { number: String(k + 1) }, body));
       }
@@ -333,14 +366,7 @@
     return { xml: out.join('\n') + '\n', warnings };
   }
 
-  // 音部記号を省いた声部: 音の平均が C4 より下なら bass
-  function autoClef(p) {
-    const ps = p.events.flatMap((e) => e.pitches || []);
-    if (!ps.length) return 'treble';
-    return ps.reduce((a, x) => a + x.step, 0) / ps.length < 28 ? 'bass' : 'treble';
-  }
-
-  function noteNodes(it, units, warn, partId) {
+  function noteNodes(it, units, warn, partId, lyrics) {
     const ps = it.pitches.length ? it.pitches : [null];
     const e = it.ev;
     const type = it.base ? typeOf(it.base) : null;
@@ -373,6 +399,7 @@
         ...Array.from({ length: it.dots }, () => el('dot')),
         tm,
         notations.length ? el('notations', {}, notations) : null,
+        ...(k === 0 && lyrics ? lyrics.map((line, j) => el('lyric', { number: String(j + 1), name: 'figures' }, [tx('syllabic', 'single'), tx('text', line)])) : []),
       ]);
     });
   }
@@ -392,13 +419,24 @@
     ]);
   }
 
-  function figureNode(fig, warn, i) {
+  // 数字 '7/+' → { node: <figured-bass>, lines: 歌詞にする各段の文字 }。acc({key, bass})があれば「+」を臨時記号で書く
+  function figureNode(fig, warn, i, acc) {
+    const lines = [];
     const figs = String(fig).split('/').map((part) => {
-      const m = /^([#♯b♭n♮+]?)(\d*)([#♯b♭n♮+]?)$/.exec(part);
-      if (!m || (!m[1] && !m[2] && !m[3])) { warn('figure', { index: i, fig }); return el('figure', {}, [tx('figure-number', part)]); }
-      return el('figure', {}, [m[1] ? tx('prefix', FIG_ACC[m[1]]) : null, m[2] ? tx('figure-number', m[2]) : null, m[3] ? tx('suffix', FIG_ACC[m[3]]) : null]);
+      const m = FIG_PART.exec(part);
+      if (!m || (!m[1] && !m[2] && !m[3])) { warn('figure', { index: i, fig }); lines.push(part); return el('figure', {}, [tx('figure-number', part)]); }
+      const name = (sym) => {
+        if (!sym) return null;
+        if (sym !== '+' || !acc) return FIG_ACC[sym];
+        const a = raisedAccidental(acc.key, acc.bass, m[2]);
+        if (!a) { warn('figurePlus', { index: i, t: acc.t }); return 'plus'; }   // 調かバスが無い: plus のまま
+        return a;
+      };
+      const pre = name(m[1]), suf = name(m[3]);
+      lines.push((pre ? FIG_SHOW[pre] : '') + m[2] + (suf ? FIG_SHOW[suf] : ''));
+      return el('figure', {}, [pre ? tx('prefix', pre) : null, m[2] ? tx('figure-number', m[2]) : null, suf ? tx('suffix', suf) : null]);
     });
-    return el('figured-bass', {}, figs);
+    return { node: el('figured-bass', {}, figs), lines };
   }
 
   /* ================= 読み込み ================= */
@@ -466,7 +504,7 @@
       const id = partEl.attrs.id;
       if (!(id in names)) warn('partList', { part: id });
       const events = [];
-      let clef;
+      const clefSeq = [];   // [{ bar, clef }](小節の頭の音部記号の並び)
       let divisions = null, meter = null, ms = [0, 1], voice = null, skipped = 0;
       for (const [k, m] of kids(partEl).entries()) {
         if (!known('part', m.name, ['measure'])) continue;
@@ -499,8 +537,11 @@
                 const sign = kidText(a, 'sign'), line = Number(kidText(a, 'line')), oc = Number(kidText(a, 'clef-octave-change') || 0);
                 const name = Object.keys(CLEFS).find((x) => CLEFS[x][0] === sign && CLEFS[x][1] === line && CLEFS[x][2] === oc);
                 if (!name) unsupported(`clef ${sign}${line}${oc ? '(' + oc + ')' : ''}`);
-                else if (clef === undefined) clef = name;
-                else if (clef !== name) unsupported('clef(途中の変更)');
+                else if (!clefSeq.length || clefSeq[clefSeq.length - 1].clef !== name) {
+                  if (C.cmp(cursor, ms) !== 0) warn('clefMidMeasure', { part: id, measure: k + 1 });   // 小節の途中の変更は、その小節の頭とみなす
+                  const last = clefSeq[clefSeq.length - 1];
+                  if (last && last.bar === k) last.clef = name; else clefSeq.push({ bar: k, clef: name });
+                }
               } else if (a.name === 'staves' && Number(textOf(a)) > 1) unsupported('attributes/staves(2段以上)');
               else known('attributes', a.name, ['divisions', 'key', 'time', 'clef']);
             }
@@ -543,7 +584,9 @@
               }
             }
             if (marks.length) e.marks = marks;
-            for (const x of kids(c)) known('note', x.name, ['chord', 'pitch', 'rest', 'duration', 'tie', 'voice', 'time-modification', 'notations']);
+            for (const x of kids(c)) known('note', x.name, ['chord', 'pitch', 'rest', 'duration', 'tie', 'voice', 'time-modification', 'notations', 'lyric']);
+            // 歌詞: figureLyrics で書いた数字の写し(name="figures")は読み飛ばす。ほかの歌詞は捨てて warnings
+            for (const ly of kids(c, 'lyric')) if (ly.attrs.name !== 'figures') unsupported('note/lyric');
             if (C.cmp(dur, 0) <= 0) { warn('zeroDuration', { part: id, t: cursor }); continue; }
             events.push(e);
             lastStart = cursor;
@@ -576,7 +619,7 @@
       if (skipped) unsupported('note/voice(1声部に2つ以上の声)', `${id}: ${skipped}`);
       const part = { id, role: (opts.roles && opts.roles[id]) || 'reference', events };
       if (names[id] !== undefined && names[id] !== '') part.name = names[id];
-      if (clef !== undefined) part.clef = clef;
+      part.clefSeq = clefSeq;
       parts.push(part);
     });
 
@@ -594,12 +637,34 @@
       const out = { id: p.id };
       if (p.name !== undefined) out.name = p.name;
       out.role = p.role;
-      if (p.clef !== undefined) out.clef = p.clef;
       out.events = p.events;
       return out;
     });
+    // 音部記号: ファイルの並びが、音域から選ぶもの(autoClefs)と同じなら clef を持たせない(書き出すとまた同じに選ばれる)。
+    // 違えば、1つだけならそれを clef に。途中で変えていれば、最初のものを clef にし、変更は捨てて warnings(楽譜データは声部に1つしか持てない)
+    parts.forEach((p, i) => {
+      const seq = p.clefSeq;
+      if (!seq.length) return;
+      const auto = C.autoClefs(score, p.id, { ignoreExplicit: true });
+      if (JSON.stringify(auto) === JSON.stringify(seq)) return;
+      score.parts[i] = Object.assign({ id: p.id }, p.name !== undefined ? { name: p.name } : {}, { role: p.role, clef: seq[0].clef, events: p.events });
+      if (seq.length > 1) warn('clefChanges', { part: p.id, clefs: seq });
+    });
     score.chords = chordList;
     score.figures = figures;
+    // 「+」に読み替える(figurePlus: 'plus'): 調の音を半音上げる臨時記号だけの数字を「+」に
+    if (opts.figurePlus === 'plus') {
+      score.figures = figures.map((f) => {
+        const key = C.keyAt(score, f.t), bass = bassAt(score, f.t);
+        const fig = f.fig.split('/').map((part) => {
+          const m = FIG_PART.exec(part);
+          if (!m) return part;
+          const plus = (sym) => (sym && FIG_ACC[sym] === raisedAccidental(key, bass, m[2]) ? '+' : sym);
+          return plus(m[1]) + m[2] + plus(m[3]);
+        }).join('/');
+        return { t: f.t, fig };
+      });
+    }
     score = clone(score);
     for (const x of C.validate(score)) warn('validate', { detail: x });
     return { score, warnings };

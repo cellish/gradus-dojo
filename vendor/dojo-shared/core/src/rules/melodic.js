@@ -1,5 +1,5 @@
 /* dojo-shared core — rules/melodic.js
- * 声部ごとの規則: 大きな跳躍(leap)、旋律の音域の幅(ambitus。旧 GR の range)、声部の音域(range。VL)。
+ * 声部ごとの規則: 大きな跳躍(leap)、旋律の音域の幅(ambitus。旧 GR の range)、声部の音域(range。VL)、増音程の旋律(augMel。VL)。
  * GR(gradus-dojo js/engine.js の analyze)と VL(voice-leading-dojo js/theory.js の check)の判定部から移した。
  * 読み込み順: pitch.js → time.js → key.js → rules.js → rules/melodic.js
  */
@@ -13,7 +13,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
 
-  const version = '0.9.0';
+  const version = '0.11.0';
 
   /* 大きな跳躍: 声部の、打鍵する隣り合う2音(途中が未入力なら見ない)の跳躍が
    * 「オクターヴを超える」(case 'over')か「7度」(case 'seventh')
@@ -79,9 +79,51 @@
     return out;
   }
 
+  /* 旋律の増音程と、解決しない減5度(VL の melodicAug。T18 で直したもの。D14)。a → b の進行を見る。c は b の次の音
+   * (次が無ければ undefined、未入力なら null)。返り値は null か { case, up, oct, dn }
+   *   case 'aug'     増2度・増4度・増5度(複音程も単音程に直して)
+   *   case 'dim'     減5度で、次に反対方向へ2度進まない
+   *   case 'dimLast' 減5度で最後の音へ入った(解決できない)
+   * 同じ音名の動き(増1度 = C → C♯ の半音階的進行)は当てない。減5度の次が未入力(c === null)なら保留(null) */
+  function augmentedMotion(a, b, c) {
+    if (!a || !b || a.step === b.step) return null;
+    const up = b.step > a.step, iv = C.interval(up ? a : b, up ? b : a);
+    const oct = Math.floor(iv.d / 7), base = { up, oct, dn: iv.dn };
+    if (iv.q === 'A' && (iv.dn === 1 || iv.dn === 3 || iv.dn === 4)) return Object.assign({ case: 'aug' }, base);
+    if (iv.q !== 'd' || iv.dn !== 4) return null;
+    if (c === null) return null;
+    if (c !== undefined) { const d2 = c.step - b.step; if (Math.abs(d2) === 1 && (d2 > 0) !== up) return null; }
+    return Object.assign({ case: c === undefined ? 'dimLast' : 'dim' }, base);
+  }
+  const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
+  // 音程の名前(文言の {iv})。複音程は単音程の名前にオクターヴを添える(VL と同じ。「増4度（1オクターヴ上）」)
+  function augName(r) {
+    const aug = r.case === 'aug';
+    return {
+      ja: (aug ? '増' : '減') + (r.dn + 1) + '度' + (r.oct ? '（' + r.oct + 'オクターヴ' + (r.up ? '上' : '下') + '）' : ''),
+      en: (aug ? 'augmented ' : 'diminished ') + ORD[r.dn] + (r.oct ? ` (${r.oct} octave${r.oct > 1 ? 's' : ''} ${r.up ? 'up' : 'down'})` : ''),
+    };
+  }
+  /* augMel: 声部の、打鍵する隣り合う2音の進行が augmentedMotion に当たる。refs は2音、vars は voice・iv(音程の名前)
+   * params.roles(既定 ['answer']。VL は与えたバスを見ない) */
+  function melodicAug(view, params, ctx) {
+    const out = [];
+    for (const v of ctx.voicesOf(params.roles)) {
+      const P = ctx.attacks(v), id = view.voices[v].id;
+      for (let k = 0; k + 1 < P.length; k++) {
+        const a = view.columns[P[k]].notes[v], b = view.columns[P[k + 1]].notes[v];
+        const c = k + 2 < P.length ? view.columns[P[k + 2]].notes[v] : undefined;
+        const r = augmentedMotion(a, b, c);
+        if (r) out.push({ refs: [{ col: P[k], voice: id }, { col: P[k + 1], voice: id }], case: r.case, vars: { voice: ctx.voice(v).name, iv: augName(r) } });
+      }
+    }
+    return out;
+  }
+
   C.registerRule('leap', melodicLeap);
   C.registerRule('ambitus', ambitus);
   C.registerRule('range', voiceRange);
+  C.registerRule('augMel', melodicAug);
 
-  return { version, melodicLeap, ambitus, voiceRange };
+  return { version, melodicLeap, ambitus, voiceRange, melodicAug, augmentedMotion };
 });

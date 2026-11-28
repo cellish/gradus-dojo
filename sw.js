@@ -1,6 +1,6 @@
 // Gradus 対位法ドリル — service worker
 // アプリを更新したら CACHE の番号を上げてください。古いキャッシュは自動で削除されます。
-const CACHE = 'gradus-v22';
+const CACHE = 'gradus-v23';
 const FONT_CACHE = 'gradus-fonts';
 const SHELL = [
   './',
@@ -9,11 +9,17 @@ const SHELL = [
   './css/app.css',
   './vendor/dojo-shared/core/src/pitch.js',
   './vendor/dojo-shared/core/src/time.js',
+  './vendor/dojo-shared/core/src/key.js',
+  './vendor/dojo-shared/core/src/chord.js',
+  './vendor/dojo-shared/core/data/chord-qualities.js',
   './vendor/dojo-shared/core/src/score.js',
   './vendor/dojo-shared/core/src/rules.js',
   './vendor/dojo-shared/core/src/rules/motion.js',
   './vendor/dojo-shared/core/src/rules/melodic.js',
+  './vendor/dojo-shared/core/src/rules/harmonic.js',
+  './vendor/dojo-shared/core/src/musicxml.js',
   './vendor/dojo-shared/core/data/rulesets/strict-2v.js',
+  './vendor/dojo-shared/core/data/rulesets/tonal-2v.js',
   './js/engine.js',
   './js/drills.js',
   './js/lessons.js',

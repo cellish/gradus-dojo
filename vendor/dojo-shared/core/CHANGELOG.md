@@ -2,6 +2,61 @@
 
 書法の部品(`DojoCore`)。版番号の上げ方は `../CLAUDE.md`。タグは `core-v<版>`(例 `core-v0.1.0`)。
 
+## 0.11.0(2026-11-28)
+段階7a のコアの側(QUEUE T31、D33〜D38)。Gradus の調性版の規則と ruleset `tonal-2v` を足した。**GR(strict-2v)・VL(tonal-4v)の判定は変わらない**(parity テストが通る)。**規則ごとの期待値は作者が確認した**(`core/tasks/tonal-2v/CHECK.md`)。確認の後に `core-v0.11.0` のタグを付けた。
+
+- 判定の入力 View(`score.js` の `columns`): 列に `pos`(小節の頭からの位置)・`strong`(拍頭か)、楽譜に調があれば `key`、和音があれば `chord`(その時点の和音の綴り。和音の無い所は `null`)。View に `key`(最初の調)と、`columns(score, { species })` で `species`(類)。和音・調の無い楽譜では今までと同じ(`pos`・`strong` だけが増える)
+- `chord.js`: `chordSpelling(chord)` → `{ id, name, root, bass, tones, third, fifth, seventh, quality }`(綴りつき。種類表の `toneNames` の度数から文字を決める。B♭7 の第7音は A♭、E7(♯9) の ♯9 は F𝄪)。全種類 × 根音で音高クラスが `chordTones` と同じことを確かめた
+- `rules.js`: View の `strong`・`species` の検査。文書に `chord` の `third`・`fifth`・`bass`・`name` を足した
+- `rules/harmonic.js`: `chordTone`・`nct`(類ごとの非和声音の形。D35)・`susp`・`prep`(掛留を和音に読み替え)・`bassNote`(D34)・`sixFour`(D34)・`third`(D36 ②)・`ltOuter`(二声版。D36 ④)・`first`・`last`(調性版。D36 ⑤)・`outOfKey`(D37。旋律的短音階と、上げた6度・7度が和音の音と半音でぶつかる `clash`)。どれも和音の綴りと調を使い、無い列では何も出さない。構成音かは綴りで比べる
+- `rules/motion.js`: `spacing`(組の間が `maxSteps` 度数を超える。既定 14 = 2オクターヴ)・`unison`(最初と最後を除く同度)。`overlap` の `compare` は `crossing` と同じ `'step'` も受ける(`'steps'` も残す)
+- `data/rulesets/tonal-2v.json`(と `.js`): DESIGN 4.3 の表と D38 の段階・点数。声部は `S`・`B`、`params.minorForm: 'melodic'`(D37)。`spacing` は3オクターヴ(22度)を超えると注意(`maxSteps: 21`。D38 は2オクターヴだったが、作者の確認で広げた)。GR の旋律の規則(`repeat`・`sixth` など)は `app: true`(厳格版と同じ段階・点数、判定は GR のまま)
+- 規則ごとの違反する例・しない例(66件): `core/tasks/tonal-2v/cases.json`。`core/test/tonal-2v.test.js` が楽譜データにして判定し、期待どおりかを確かめ、作者が確かめる一覧 `CHECK.md` を作る(DOJO_WRITE_FIXTURES=1 で作り直す)。コアが判定する規則は、どれも違反する例・しない例の両方を持つ。課題集の README の形(1件ごとの MusicXML と期待値の JSON)ではなく、この簡潔な形にした(作者が読み比べやすいため)
+- 規則を4か所わざと壊す(第2類にカンビアータを許す、clash を出さない、終わりの近づき方を問わない、掛留の上行を許す)と、どれもテストが落ちることを確かめた
+- **作者の確認**(CHECK.md の先頭の10項目): `spacing` を3オクターヴに広げた(課題のバスが低いので、2オクターヴを超えるのは普通の解答でもよく起きた)。二重刺繍は下から入る形(C→B→D→C)も認め、例を足した(実装はもとから両方の向きを認めていた)。ほかの8項目はそのまま。`cases.json` の `checked` は `true`。どちらの変更も、わざと壊すとテストが落ちることを確かめた
+
+アプリ側の移し方: GR の調性版(T32)で取り込む。`src/`(`rules/harmonic.js`)・`data/chord-qualities.js`・`data/rulesets/tonal-2v.js` をコピーし、`chord.js`・`key.js` も読み込む(`columns` が和音と調を使う)。VL は判定が変わらないので、取り込むなら 0.10.0 の移し方のとおり。
+
+## 0.10.0(2026-11-28)
+VL の規則を4つコアへ移した(`overlap`・`augMel`・`seventh`・`ltDouble`)。**VL の判定は変わらない**(`core/test/vl-rules-parity.test.js` で、VL の記録 `examples.json` の全46解答 × 既定・全部 error が一致)。GR(strict-2v)の判定も変わらない。新しい規則と ruleset の変更があるので MINOR。
+
+- `rules/motion.js`: `overlap`(声部の超越。VL の `check` から)。隣り合う列で、下の声部が前の列の上の声部より上へ(case `up`)、上の声部が前の列の下の声部より下へ(case `down`)。`params.pairs`(既定 `'adjacent'`)・`params.compare`(`'midi'` 既定 | `'steps'`)
+- `rules/melodic.js`: `augMel`(関数 `melodicAug`。T18 で直した VL の `melodicAug` と同じ線引き)。増2度・増4度・増5度(複音程も単音程に直す)と、解決しない減5度(case `aug`・`dim`・`dimLast`。減5度の次が未入力なら保留)。同じ音名の半音の動きは当てない。`params.roles`(既定 `['answer']`)。文言の `{iv}` は音程の名前(日英。「増4度（1オクターヴ上）」)。VL の `parseExercise` のバスの知らせに使えるよう、判定だけの `augmentedMotion(a, b, c)` も公開した
+- `rules/harmonic.js`(新。`pitch.js`・`key.js`・`rules.js` の後): 和音と調を使う規則
+  - `seventh`(関数 `seventhResolution`): 和音の第7音を鳴らす声部が、和音の変わる所で2度下行しない(度数で1つ下、半音で1か2下)。`params.roles`(既定 `['answer']`)
+  - `ltDouble`(関数 `leadingToneDouble`): 同じ列で2つ以上の声部が調の導音(短調は和声的短音階の導音)を鳴らす。`params.roles`(既定は全部の声部)・`params.requireComplete`(既定 true)
+- `rules.js`: **判定の入力 View を広げた**(任意): `view.key`(Key)と `columns[i].key`(転調)、`columns[i].chord`(`{ id, root, tones, seventh }`。id は和音を区別する文字列、ほかは PitchClass)。無ければ `seventh`・`ltDouble` は何も出さない。形が違えば例外。文言の値に PitchClass も使える(`formatPitchClass` で書く)
+- 4つの規則とも声部の数を決めていない(四声の VL にも、二声の Gradus の調性版にも使える。二声の例もテストにある)。ただし `overlap`・`seventh` は打鍵にかかわらず隣り合う列を比べる(四声体の和音の列の前提)。類別対位法の二声で拍ごとの列にするときの扱いは段階7a で決める
+- `data/rulesets/tonal-4v`: `overlap`・`augMel`・`seventh`・`ltDouble` を `"app": true` からコアの判定に切り替えた(文言は VL の文そのまま)。VL の残りの `app` の規則: `chordTone`・`missingTone`・`missingFifth`・`spacing`・`ltOuter`・`ltInner`・`sameDir`
+- `score.js` の `columns(score)` は、まだ `key`・`chord` を作らない(楽譜データの和音から和音の情報を作るのは段階7a)。`vl-rules-parity` は、VL の `parseExercise` が数字付き低音から求めた調と和音を View に入れて比べる
+- 確かめたこと: VL の記録との一致(10規則。`overlap` 310・`augMel` 23・`seventh` 27・`ltDouble` 8 件の指摘を含む)、楽譜データ経由の View でも同じ判定。`core/test/rules.test.js` に4つの規則の違反する例・しない例(二声の例も)
+
+アプリ側の移し方(VL。別の項目): `src/`(`src/rules/harmonic.js` を含む)と `data/rulesets/tonal-4v.js`・`.json` をコピーし、`index.html` と `js/theory.js` の `require` に `rules/harmonic.js` を足す。**VL の `check` も直す必要がある**: `CORE_RULES`(ruleset の `app` でない規則)に4つが入るので、`check` の中のこの4つの判定(`add('overlap' …)` など)を消し、`coreView` に `key: ex.key.core` と各列の `chord`(`{ id: ch.sig, root, tones, seventh }`。`vl-rules-parity.test.js` の `viewOf` と同じ)を足し、コアの指摘を今と同じ位置に並べる(`put` の鍵を足す)。そうしないと、同じ指摘が2回出るか、`check` が「並べられなかった」で例外になる。GR は `src/` をコピーし直すだけ(strict-2v は変わらない。`rules/harmonic.js` は読み込まなくてよい)。
+
+## 0.9.2(2026-11-28)
+D32(作者の決定)。MusicXML の数字付き低音の「+」の書き方と、数字を歌詞としても書く選択肢。**規則の判定は変わらない**。書き出しの既定の形が変わる(下)が、作者の指示で PATCH にした。
+
+- `toMusicXML(score, opts)`:
+  - **「+」は、調とバスから求めた実際の臨時記号で書くのを既定にした**(`opts.figurePlus: 'accidental'`)。外部の楽譜ソフトが `<prefix>plus</prefix>` を表示しないため(作者の MuseScore での確認)。読み方は VL の `parseFig` と同じ: 「+」の付いた音程(数字が無ければ3度)の音が調の導音の文字なら導音の変化(短調は和声的短音階の導音、長調は調号どおり)、ほかの文字なら調号から半音上げた変化。臨時記号はその音の実際の変化(♯・♮・♭・𝄪)。例: イ短調の E の上の `+` → ♯、`7/+` → 「7」と「♯」の2つの figure、ハ短調の G の上 → ♮、嬰ト短調の D♯ の上 → 𝄪、ニ長調の A の上 → ♯。調かバスが無ければ `plus` のまま書き、warnings に `figurePlus`
+  - `opts.figurePlus: 'plus'`: 今までどおり `<prefix>plus</prefix>` で書く(道場のアプリどうしで「+」の形を保つとき)
+  - `opts.figureLyrics: true`: 数字をバスの音の歌詞(`<lyric name="figures">`。数字1段ごとに1行、`number` は上の段から1・2…)としても書く(Sibelius など、`<figured-bass>` を読まないソフト用。既定は書かない)
+- `fromMusicXML(text, opts)`: 臨時記号だけの数字(`#`・`n`・`b`・`x`)も「+」も読む。`opts.figurePlus: 'plus'` なら、上の読み方で導音などを上げる臨時記号を「+」に読み替える(既定は書かれたまま)。`<lyric name="figures">` は黙って読み飛ばす(ほかの歌詞は今までどおり `unsupported`)。重嬰(`double-sharp`・`sharp-sharp`)の prefix・suffix も読む
+- **変わる書き出し**: 見本のうち `core-features`(ニ短調の `+`・`7/+` → ♯)と `vl-ex4-dense`(イ短調の `+`・`7/+` → ♯)。見本に `vl-ex4-dense-plus`(plus のまま)と `vl-ex4-dense-lyrics`(歌詞つき)を足した(16ファイル。どれも MusicXML 4.0 のスキーマの検証が通る)
+- テスト: 調ごとの「+」の臨時記号(イ短調・ハ短調・嬰ト短調・ニ長調・変ロ長調)、plus のまま書く選択肢、読み戻し(書かれたまま・「+」に戻す)、調が無いとき、歌詞の選択肢(書く位置・行・読み飛ばし)。導音の扱いを外すとテストが落ちることを確かめた
+
+アプリ側の移し方: GR は `src/` をコピーし直すだけ(数字付き低音を書き出していない)。VL が MusicXML を書き出すとき(段階7c)は、既定のままなら「+」が臨時記号になる。VL どうしで受け渡すなら `figurePlus: 'plus'` で書くか、読むときに `figurePlus: 'plus'` を渡す。
+
+## 0.9.1(2026-11-28)
+MusicXML の書き出しの音部記号を、声部の音域から選ぶようにした。**規則の判定と、ほかの関数の入出力は変わらない**(書き出す音部記号だけが変わる)。
+
+- `score.js` に `autoClefs(score, partId, { ignoreExplicit })` → `[{ bar, clef }]` を足した。Part の `clef` があればそれだけを返す。無ければ、小節ごとにト音記号・ヘ音記号で要る加線の本数を数え(GR の `js/score.js` の `pickClef` と同じ数え方)、「加線の合計 + 切り替え1回につき3本」が最も少ない並びを選ぶ。1つの音部記号は4小節以上続ける(頻繁に変えない)。切り替えが無く両方の合計が同じなら、平均の音高が中央ハより下ならヘ音記号
+- `musicxml.js` の書き出し: 音部記号は `autoClefs`(今までは平均の音高だけで、声部ごとに1つ)。変えるときは、その小節の頭の `<attributes>` に `<clef>` を書く
+- `musicxml.js` の読み込み: ファイルの音部記号の並びが `autoClefs` で選ぶものと同じなら、Part に `clef` を持たせない(書き出すとまた同じに選ばれる)。違えば最初のものを `clef` にし、途中で変えていれば warnings に `clefChanges`(楽譜データは声部に1つしか持てない)。今までは途中の変更を `unsupported` にしていた。小節の途中の変更は、その小節の頭とみなす(`clefMidMeasure`)
+- **変わる書き出し**: 見本のうち VL の7ファイル。アルトはヘ音記号(例題5は5小節目からト音記号)、例題1〜3のソプラノもヘ音記号(どちらも音域が中央ハのまわりより下にあるため)。GR の6ファイルと `core-features` は変わらない
+- テスト: `autoClefs` の単体テスト、明示した `clef` が優先されること、途中で変えるときの書き出しと読み戻し。VL のアルトの音部記号が作者の見立て(dense の6曲と holes はヘ音記号、例題5の後半はト音記号)と合うこと。見本の14ファイルは MusicXML 4.0 のスキーマの検証が通る
+
+アプリ側の移し方: GR は `src/` をコピーし直すだけ(今は MusicXML を書き出していないので、画面は変わらない)。
+
 ## 0.9.0(2026-11-28)
 段階5のコアの側(QUEUE T27、D09・D18・D31 ①)。MusicXML の読み書きを足した。**規則の判定と、既存の関数の入出力は変わらない**。
 
@@ -196,7 +251,7 @@ QUEUE T12(VL の音高の計算をコアに置き換える)で足りなかった
 
 | アプリ | 取り込んだ版 | 確認手順 |
 |---|---|---|
-| GR | 0.4.1 | node test/engine.test.js(判定の記録 test/baseline/ との照合を含む)と 1280/390px の画面。版を上げたら core/test/gr-rules-parity.test.js も |
+| GR | 0.9.0 | node test/engine.test.js(判定の記録 test/baseline/ との照合を含む)と 1280/390px の画面。版を上げたら core/test/gr-rules-parity.test.js も。楽譜データとの変換(`toScore`・`fromScore`)の往復と、楽譜データを通した記録の照合も engine.test.js にある |
 | VL | 0.5.0 | node --test(voice-leading-dojo 直下。test/baseline/examples.json は変えない)と 1280/480px の画面。版を上げたら core/test/vl-rules-parity.test.js も |
 | RH | 0.7.0 | node --test と python3 tools/smoke.py(reharm-dojo 直下)と 1280/480/390px の画面。全収録曲の全音の役割(`roleOf`)と各枠の判定を JSON にして前後で同じこと。版を上げたら core/test/rh-chord-parity.test.js と rh-role-parity.test.js も |
 | AD | 0.6.0(`data/chord-qualities.json` だけ。Swift なのでコードは使わない) | scripts/test.sh(adlib-dojo 直下。ChordQualityTableTests が vendor/dojo-shared/core/data/ のコピーを読み、StandardLibraryReadingTests が収録20曲の読みを記録と比べる)。種類表を変えたらコピーし直し、Swift の書き写しも直す |
