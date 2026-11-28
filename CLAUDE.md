@@ -45,7 +45,7 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 | `js/lessons.js` | 「学ぶ」タブの教材(純粋)。`GL.LESSONS`(解説・模範例・悪い例・誘導付き課題)、`build`(譜例を組み立てる)。模範例の出典と書き起こしは `docs/FUX-EXAMPLES.md`。 |
 | `js/worker.js` | `engine.js`・`drills.js` を読み込み、重い計算(solve・genCF・question・cfSolvable・drill)を別スレッドで行う。 |
 | `js/score.js` | 楽譜の浄書(VexFlow 5)。`GScore.engrave(model)` が SVG の中身と座標 `geo` を返す。 |
-| `js/app.js` | 画面・操作・保存(localStorage)・音(Web Audio)・MIDI。`state`、`render`、各パネルの描画、イベント。 |
+| `js/app.js` | 画面・操作・保存(localStorage)・音(Web Audio)・MIDI。`state`、`render`、各パネルの描画、イベント。版(`state.edition`: `strict`|`tonal`)で、判定 `judgeNow`(engine / tonal の `analyze`)・下書き `drafts()`・記録 `hist()`・集計 `stats()` を切り替える。調性版は「練習」「記録」だけ。版は URL の `?ed=tonal`・`#ed=tonal` でも選べる。 |
 | `css/app.css` | 見た目。色はすべて `:root` のトークン(ライト)と `prefers-color-scheme: dark` / `[data-theme]` の上書き。 |
 | `vendor/` | VexFlow 5.0.0(リハモ道場と同じファイル。編集しない)とライセンス文。 |
 | `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
@@ -80,6 +80,7 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 
 **5. 保存。**
 localStorage キー `gradus-v3`、構造 `{drafts, prefs, history, stats, cfs, cfSeq, drillStats}`(`prefs` に判定の基準 `levels`・拡大率 `zoom` も入る)。読み込みは `readStore`(engine.js): `gradus-v3` が無ければ `gradus-v2` を読んで規則 id を新しいものに直し(`migrateIds`)、`gradus-v3` に書く。**`gradus-v2` は書き換えず消さない**(古い版に戻しても設定が残るように。D25)。書き出した記録(`format` 3)の読み込みも `migrateIds` を通す(format 2 以前は旧 id)。旧 `gradus-drafts-v1` は読み込み時に移行。**構造を変えるときは移行処理を書き、書き出し/読み込み(`exportJSON`・`importFrom`)も合わせる。**
+**調性版**(段階7a)の下書き・記録・判定の基準は別のキー `gradus-tonal-v1`(`{drafts, prefs:{sp, task, levels}, history, stats}`。下書きの鍵は `類-課題id`)に置き、`gradus-v3` の構造は変えない(版の選択 `prefs.edition` だけを足した。古い版は読まない)。`gradus-tonal-v1` は調性版を使うまで作らない。書き出した記録は `tonal` に調性版の記録を入れる(`format` 3 のまま)。調性版の記録が無い記録を読み込んだときは、今の調性版の記録を残す。
 保存のたびに `persist()`(書き込みは400msにまとめ、ページを閉じるときに書き切る。すぐ書く必要があるときは `persistNow()`)。保存データ・読み込んだデータは `normStore()` が1項目ずつ検査するので、項目を足したらそこにも検査を足す。`state` の変更で Undo に残すものは `commit(snapshot)` を通す。
 
 **6. 重い計算は Worker。**

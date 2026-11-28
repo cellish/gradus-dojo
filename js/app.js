@@ -4,6 +4,7 @@
 (function(){
 'use strict';
 const G=window.GE;
+const T=window.GT;   // 調性版(js/tonal.js)
 const {LETTERS,N,midi,nameOf,noteStr,cpy,ivName,FUX,MODES,FUX_NOTES,modeOf,SPECIES,PATTERNS,PAT_FIRST,PAT_MID,hasEighth,
   defaultRhythm,RULES,RULE_LV,PRESETS,INJECT,buildSlots,skey,valsOf,editable,analyze,cfIssues,parseCF,migrateIds,readStore}=G;
 const LEFT=G.LEFT;
@@ -91,10 +92,28 @@ function loadStore(){
 let persistT=null,persistOk=true;
 function persistNow(){
   clearTimeout(persistT);persistT=null;
-  try{localStorage.setItem(STORE,JSON.stringify(store));persistOk=true;}
+  try{localStorage.setItem(STORE,JSON.stringify(store));if(tdirty)localStorage.setItem(TSTORE,JSON.stringify(tstore));persistOk=true;}
   catch(e){if(persistOk){persistOk=false;toast('ブラウザに保存できませんでした(保存容量が足りない可能性があります)。記録タブの「書き出し」で控えを取ってください。');}}
 }
 function persist(){if(!persistT)persistT=setTimeout(persistNow,400);}
+/* 調性版の保存(D25・DESIGN 4.4): 別のキー gradus-tonal-v1 に {drafts, prefs, history, stats} を置き、gradus-v3 の構造は変えない
+ * (古い版が調性版のデータを厳格版の記録と取り違えないように)。版の選択だけは gradus-v3 の prefs.edition に置く(古い版は読まない) */
+const TSTORE='gradus-tonal-v1';
+let tstore={drafts:{},prefs:{},history:[],stats:{}};
+const okSp=x=>!!SPECIES[x];
+function normTStore(){
+  const okTask=id=>!!T.taskById(id);
+  const d={};for(const[k,v]of Object.entries(isObj(tstore.drafts)?tstore.drafts:{})){const m=k.match(/^([1-5])-(.+)$/);
+    if(m&&okTask(m[2])&&isObj(v))d[k]={cp:cleanCp(v.cp),rhythm:cleanArr(v.rhythm),ties:cleanArr(v.ties)};}
+  tstore.drafts=d;
+  const pf=isObj(tstore.prefs)?tstore.prefs:{};
+  tstore.prefs={sp:okSp(pf.sp)?pf.sp:1,task:okTask(pf.task)?pf.task:T.TASKS[0].id,levels:cleanLevels(pf.levels,'tonal')};
+  tstore.history=cleanArr(tstore.history).filter(e=>isObj(e)&&okSp(e.sp)&&typeof e.id==='string'&&okTask(e.task)&&isObj(e.cp))
+    .map(e=>({...e,cp:cleanCp(e.cp),rhythm:cleanArr(e.rhythm),ties:cleanArr(e.ties)}));
+  tstore.stats=isObj(tstore.stats)?Object.fromEntries(Object.entries(tstore.stats).filter(([k,v])=>T.NAMES[k]&&isObj(v))):{};
+}
+function loadTStore(){try{const d=JSON.parse(localStorage.getItem(TSTORE)||'null');if(isObj(d))tstore=Object.assign(tstore,d);}catch(e){}normTStore();}
+let tdirty=false;   // 調性版を使うまでは gradus-tonal-v1 を作らない
 addEventListener('pagehide',()=>{if(persistT)persistNow();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&persistT)persistNow();});
 
@@ -111,22 +130,38 @@ const H=6,TOP=26,SMAX=45,SMIN=14,GAP=30;
 const y=s=>TOP+(SMAX-s)*H+(s<=27?GAP:0);
 function stepAt(yy){if(yy>y(28)+H+GAP/2)return Math.min(27,Math.round(SMAX-(yy-TOP-GAP)/H));return Math.max(28,Math.round(SMAX-(yy-TOP)/H));}
 const NOTE_BOTTOM=y(SMIN);
-const state={cfTemp:null,view:'practice',sp:1,mode:'dorian',above:true,cp:{},rhythm:[],ties:[],sel:0,
+const state={edition:'strict',task:null,cfTemp:null,view:'practice',sp:1,mode:'dorian',above:true,cp:{},rhythm:[],ties:[],sel:0,
   hints:false,fb:'live',ivMode:'raw',levels:{},zoom:1,checkedSig:null,compare:null,focus:[],hist:[],future:[],example:false,playing:false,playSlot:-1};
 const busy={cmp:false,gen:false,review:false,custom:false,fill:false};
 let review=null,stash=null,curS=[],curV=[],lastR=null,clefFit=null,drawer=null;
-const cf=()=>state.cfTemp||cfNotes(state.mode);
-const dkey=()=>`${state.sp}-${state.mode}-${state.above?'above':'below'}`;
+const tonal=()=>state.edition==='tonal';
+const curTask=()=>T.taskById(state.task)||T.TASKS[0];
+const cf=()=>state.cfTemp||(tonal()?T.bassOf(curTask()):cfNotes(state.mode));
+const dkey=()=>tonal()?`${state.sp}-${curTask().id}`:`${state.sp}-${state.mode}-${state.above?'above':'below'}`;
+// 下書き・記録・規則の集計は版ごと(厳格版は gradus-v3、調性版は gradus-v3 とは別の gradus-tonal-v1)
+const drafts=()=>tonal()?tstore.drafts:store.drafts;
+const hist=()=>tonal()?tstore.history:store.history;
+const stats=()=>tonal()?tstore.stats:store.stats;
+const ruleNames=()=>tonal()?T.NAMES:RULES;
+// 判定: 厳格版は engine.js の analyze、調性版は tonal.js の analyze(同じ ctx、同じ形の結果)
+const judgeNow=c=>tonal()?T.analyze(c,curTask()):analyze(c);
+// 入力の既定の臨時記号: 調性版は調号の音(ト長調で F を押すと F♯)
+const defA=s=>tonal()?T.keyAlter(curTask(),s):0;
 const cmpKey=()=>dkey()+'|'+JSON.stringify([state.rhythm,state.ties]);
 const sig=()=>cmpKey()+'|'+JSON.stringify(state.cp);
 // Review questions are built and checked against the strict (fux) rules, so the user's levels apply everywhere else.
 const ctx=()=>({sp:state.sp,cf:cf(),above:state.above,slots:curS,vals:curV,rhythm:state.rhythm,ties:state.ties,
   levels:state.view==='review'||!Object.keys(state.levels).length?undefined:state.levels});
-// state.levels holds only the rules that differ from RULE_LV (the fux default).
-function cleanLevels(o){const r={};if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(RULES[k]&&['err','warn','off'].includes(v)&&v!==RULE_LV[k])r[k]=v;return r;}
-function presetOf(lv){for(const[k,p]of Object.entries(PRESETS)){const a=cleanLevels(p.levels);
+// state.levels holds only the rules that differ from the edition's default (RULE_LV for fux, the tonal-2v levels for tonal).
+// 判定の基準は版ごとに持つ(DESIGN 4.4): 厳格版は gradus-v3 の prefs.levels、調性版は gradus-tonal-v1 の prefs.levels
+const PRESETS_T={tonal:{name:'既定(tonal-2v)',levels:{}}};
+const edOf=ed=>ed||(tonal()?'tonal':'strict');
+function cleanLevels(o,ed){const t=edOf(ed)==='tonal',names=t?T.NAMES:RULES,def=t?T.RULE_LV:RULE_LV,r={};
+  if(o&&typeof o==='object')for(const[k,v]of Object.entries(o))if(names[k]&&['err','warn','off'].includes(v)&&v!==def[k])r[k]=v;return r;}
+const presets=()=>tonal()?PRESETS_T:PRESETS;
+function presetOf(lv){for(const[k,p]of Object.entries(presets())){const a=cleanLevels(p.levels);
   if(Object.keys(a).length===Object.keys(lv).length&&Object.keys(a).every(x=>a[x]===lv[x]))return k;}return null;}
-const presetName=lv=>{const k=presetOf(lv);return k?PRESETS[k].name:'カスタム';};
+const presetName=lv=>{const k=presetOf(lv);return k?presets()[k].name:'カスタム';};
 function showJudg(){
   if(state.view==='review')return !!(review&&review.result);
   if(state.fill)return !!state.fill.guided||state.fill.checkedSig===sig();
@@ -147,16 +182,37 @@ function refreshSlots(){
 function snapshot(){return {cp:JSON.parse(JSON.stringify(state.cp)),rhythm:state.rhythm.slice(),ties:state.ties.slice()};}
 function applySnap(s){state.cp=s.cp;state.rhythm=s.rhythm;state.ties=s.ties;}
 function loadDraft(){
-  const k=dkey(),d=store.drafts[k];state.example=false;state.compare=null;state.checkedSig=null;
+  const k=dkey(),d=drafts()[k];state.example=false;state.compare=null;state.checkedSig=null;
   if(d){state.cp=JSON.parse(JSON.stringify(d.cp||{}));state.rhythm=(d.rhythm||[]).slice();state.ties=(d.ties||[]).slice();}
-  else if(SAMPLE[k]&&!store.drafts['_seen_'+k]){state.cp={};SAMPLE[k].split(' ').forEach((x,m)=>{state.cp[m+':0']=N(x);});state.rhythm=[];state.ties=[];state.example=true;store.drafts['_seen_'+k]=1;persist();}
+  else if(!tonal()&&SAMPLE[k]&&!store.drafts['_seen_'+k]){state.cp={};SAMPLE[k].split(' ').forEach((x,m)=>{state.cp[m+':0']=N(x);});state.rhythm=[];state.ties=[];state.example=true;store.drafts['_seen_'+k]=1;persist();}
   else{state.cp={};state.rhythm=[];state.ties=[];}
   state.hist=[];state.future=[];state.focus=[];state.sel=0;refreshSlots();
   if(state.example)state.sel=3;
   else{const e=curS.findIndex((s,i)=>editable(s)&&!s.optRest&&!curV[i]);if(e>=0)state.sel=e;}
 }
-function saveDraft(){if(state.view==='review'||state.fill)return;store.drafts[dkey()]=snapshot();savePrefs();}
-function savePrefs(){store.prefs={sp:state.sp,mode:state.mode,above:state.above,hint:state.hints,fb:state.fb,ivMode:state.ivMode,levels:state.levels,zoom:state.zoom,tempo:+$('#tempo').value,midi:midiOn};persist();}
+function saveDraft(){if(state.view==='review'||state.fill)return;if(tonal())tdirty=true;drafts()[dkey()]=snapshot();savePrefs();}
+// 調性版を開いている間、厳格版の類・位置・判定の基準は strictKeep に取っておき、gradus-v3 にはそれを書く
+let strictKeep=null;
+function savePrefs(){
+  const sk=tonal()?strictKeep:{sp:state.sp,above:state.above,levels:state.levels};
+  store.prefs={sp:sk.sp,mode:state.mode,above:sk.above,hint:state.hints,fb:state.fb,ivMode:state.ivMode,levels:sk.levels,zoom:state.zoom,tempo:+$('#tempo').value,midi:midiOn,edition:state.edition};
+  if(tonal()){tstore.prefs={sp:state.sp,task:curTask().id,levels:state.levels};tdirty=true;}
+  persist();}
+// 版の切り替え(DESIGN 4.4)。調性版は「練習」と「記録」だけ
+function setEdition(ed,boot){
+  if(ed!=='tonal')ed='strict';if(ed===state.edition)return;
+  if(!boot){if(!fillGuard('ed'))return;if(state.playing)stopPlayback();closeDrawer();leaveReview();saveDraft();}
+  if(ed==='tonal'){
+    strictKeep={sp:state.sp,above:state.above,levels:state.levels};
+    state.edition='tonal';state.sp=tstore.prefs.sp;state.task=tstore.prefs.task;state.above=true;state.levels=cleanLevels(tstore.prefs.levels,'tonal');
+    if(!['practice','history'].includes(state.view))state.view='practice';
+  }else{
+    const sk=strictKeep||{sp:1,above:true,levels:{}};strictKeep=null;
+    state.edition='strict';state.sp=sk.sp;state.above=sk.above;state.levels=sk.levels;
+  }
+  ioMode=null;ioMsg='';
+  if(!boot){loadDraft();saveDraft();render();}
+}
 function commit(next){
   state.hist.push(snapshot());if(state.hist.length>200)state.hist.shift();state.future=[];
   applySnap(next);state.example=false;state.focus=[];saveDraft();render();
@@ -175,7 +231,8 @@ function restructure(rhythm,ties){
   after.forEach(s=>{if(!editable(s))return;const j=before.findIndex(t=>t.m===s.m&&t.b===s.b);if(j>=0&&vb[j])cp[skey(s)]=cpy(vb[j]);});
   commit({cp,rhythm,ties});
 }
-function vrange(){const ss=cf().map(x=>x.s),mn=Math.min(...ss),mx=Math.max(...ss);
+// 調性版のソプラノは tonal-2v の音域(C4〜G5)の少し外まで
+function vrange(){if(tonal())return [N('A3').s,N('B5').s];const ss=cf().map(x=>x.s),mn=Math.min(...ss),mx=Math.max(...ss);
   const lo=state.above?mn-2:mn-11,hi=state.above?mx+11:mx+2;return [Math.max(SMIN+1,lo),Math.min(SMAX,hi)];}
 
 /* ================= audio ================= */
@@ -244,9 +301,9 @@ function restSVG(x,dur,opt){
 }
 function hintSet(i){
   const res=[],[lo,hi]=vrange(),s=curS[i];
-  for(let st=lo;st<=hi;st++){for(const a of(i===lastR.la?[0,1]:[0])){
+  for(let st=lo;st<=hi;st++){for(const a of(tonal()?T.alterChoices(curTask(),st):i===lastR.la?[0,1]:[0])){
     const cp=Object.assign({},state.cp);cp[skey(s)]={s:st,a};
-    const r=analyze({...ctx(),vals:valsOf(curS,cp)});
+    const r=judgeNow({...ctx(),vals:valsOf(curS,cp)});
     if(!r.issues.some(x=>x.lv==='err'&&x.cols.includes(i))){res.push({s:st,a});break;}}}
   return res;
 }
@@ -345,7 +402,9 @@ let geo=null;
 const useVF=()=>!!(window.GScore&&GScore.ready());
 function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
 function vfModel(V){
-  return {cf:cf(),slots:curS.map(s=>({m:s.m,b:s.b,dur:s.dur,rest:!!s.rest,optRest:!!s.optRest,tiedFrom:s.tiedFrom,tieTo:s.tieTo})),
+  // 調性版: ソプラノはバスから離れて書くので、音部記号はソプラノの音域(C4〜G5)から選ぶ。上に和音記号の行をとる
+  const tz=tonal()?{cpSS:[N('E4').s,N('C5').s,N('G5').s],topPad:18}:{};
+  return {...tz,cf:cf(),slots:curS.map(s=>({m:s.m,b:s.b,dur:s.dur,rest:!!s.rest,optRest:!!s.optRest,tiedFrom:s.tiedFrom,tieTo:s.tieTo})),
     vals:V.map(v=>v?{s:v.s,a:v.a}:null),above:state.above,MW:VF_MW[state.sp],
     col:{ink:cssv('--ink'),staff:cssv('--staff'),cp:cssv('--accent'),faint:cssv('--faint')}};
 }
@@ -378,6 +437,9 @@ function drawStaffVF(r){
   if(state.focus.length){const a=Math.min(...state.focus),b=Math.max(...state.focus);
     s+=`<rect class="t-focus" x="${geo.slotL[a]}" y="${tt-3}" width="${geo.slotR[b]-geo.slotL[a]}" height="${tb-tt+6}" rx="8"/>`;}
   for(let m=0;m<n;m++)s+=`<text class="mnum" x="${geo.measX[m]+3}" y="${(11*tz).toFixed(1)}">${m+1}</text>`;
+  // 調性版: 和音記号(小節の中を等分した位置。今の課題集は1小節に1和音)
+  if(tonal())T.chordNames(curTask()).forEach((bar,m)=>{const x0=X[S.findIndex(sl=>sl.m===m)],w=geo.measW[m];
+    bar.forEach((nm,k)=>{s+=`<text class="chordsym" x="${(x0-6+k*w/bar.length).toFixed(1)}" y="${(28*tz).toFixed(1)}">${esc(nm)}</text>`;});});
   s+=`<g class="vfw">${geo.inner}</g>`;
   if(state.hints&&state.view==='practice'&&!state.playing){const x=X[state.sel];
     hintSet(state.sel).forEach(h=>{s+=`<circle class="hint" cx="${x}" cy="${yOn(cs,h.s)}" r="3"/>`;
@@ -409,7 +471,7 @@ function drawStaffVF(r){
     const cl=(!v.cons||v.crossed)?'iv-x':v.perfect?'iv-p':'iv-i';
     s+=`<text class="ivn ${cl}" x="${X[i]}" y="${ny}" text-anchor="middle" dominant-baseline="central"><title>${ivName(v)}</title>${ivLabel(v)}</text>`;
     if(r.dis[i]==='?')s+=`<text class="distag pend" x="${X[i]}" y="${ny+14*tz}" text-anchor="middle" dominant-baseline="central"><title>前後の音が未入力のため判定を保留しています</title>保</text>`;
-    else if(r.dis[i])s+=`<text class="distag" x="${X[i]}" y="${ny+14*tz}" text-anchor="middle" dominant-baseline="central">${r.dis[i]}</text>`;}
+    else if(r.dis[i])s+=`<text class="distag${tonal()&&['R','3','5','7','○'].includes(r.dis[i])?' ct':''}" x="${X[i]}" y="${ny+14*tz}" text-anchor="middle" dominant-baseline="central">${r.dis[i]}</text>`;}
   const ML={contrary:'反',oblique:'斜',similar:'並',parallel:'平',none:'―'};
   for(let i=1;i<S.length;i++){if(S[i].b!==0)continue;const m=r.mo[i];if(!m)continue;
     s+=`<text class="mot m-${m}" x="${geo.slotL[i]}" y="${ny+28*tz}" text-anchor="middle" dominant-baseline="central">${ML[m]}</text>`;}
@@ -476,7 +538,8 @@ function drawEditor(r){
   const i=state.sel,s=curS[i],c=cf()[s.m],p=curV[i],v=r.iv[i],n=cf().length;
   const ivTxt=v?`<span class="chip ${(!v.cons||v.crossed)?'c-x':v.perfect?'c-p':'c-i'}">${ivName(v)}${v.crossed?'(交差)':''}</span>`:'';
   const pos=state.sp===1||s.m===n-1?`第${s.m+1}小節`:`第${s.m+1}小節 ${beatLabel(s.b)}`;
-  $('#edInfo').innerHTML=`<span class="ed-pos">${pos}</span><span>定旋律 <b>${nameOf(c)}</b></span><span>対旋律 <b>${p?nameOf(p):s.optRest?'休符':'―'}</b></span>${ivTxt}`;
+  const [lc,lp]=tonal()?['バス','ソプラノ']:['定旋律','対旋律'],chTxt=tonal()?`<span>和音 <b>${esc(T.chordNames(curTask())[s.m].join(' '))}</b></span>`:'';
+  $('#edInfo').innerHTML=`<span class="ed-pos">${pos}</span>${chTxt}<span>${lc} <b>${nameOf(c)}</b></span><span>${lp} <b>${p?nameOf(p):s.optRest?'休符':'―'}</b></span>${ivTxt}`;
   const L=editList();
   document.querySelectorAll('[data-act]').forEach(b=>{const a=b.dataset.act;
     if(['sharp','natural','flat','del'].includes(a))b.disabled=!p;
@@ -516,8 +579,8 @@ function toast(m){toastMsg=m;clearTimeout(toastT);toastT=setTimeout(()=>{toastMs
 function issueList(list){
   return '<div class="issues">'+list.map(it=>`<button class="issue" type="button" data-issue="${lastR.issues.indexOf(it)}"><span class="sev ${it.lv}">${it.lv==='err'?'誤り':'注意'}</span><span><span class="it-title">${it.t}</span><span class="it-where">${where(it.cols)}</span><span class="pts">−${ptsOf(it)}</span></span><span class="it-x">${it.x}</span></button>`).join('')+'</div>';
 }
-function scoreOf(r){const e=r.issues.filter(x=>x.lv==='err').length,w=r.issues.length-e,g=G.grade(r,ctx());return {e,w,g};}
-const ptsOf=x=>x.id==='run'?Math.max(1,x.cols.length-3):(G.POINTS[x.id]||1);
+function scoreOf(r){const e=r.issues.filter(x=>x.lv==='err').length,w=r.issues.length-e,g=tonal()?T.grade(r):G.grade(r,ctx());return {e,w,g};}
+const ptsOf=x=>tonal()?T.pointsOf(x):x.id==='run'?Math.max(1,x.cols.length-3):(G.POINTS[x.id]||1);
 function compareBox(){
   if(!state.compare)return '';
   const SV=valsOf(curS,state.compare.cp);let diff=0;
@@ -544,10 +607,10 @@ function drawPracticePanel(r){
   h+=compareBox();
   if(state.fill)h=(state.fill.guided?guidedBox(r):fillBox(r))+h;
   else h+=`<div class="btnrow"><button class="btn primary" type="button" id="saveBtn">この解答を保存</button></div>`;
-  h+=`<dl class="stats"><div><dt>拍頭での反行の割合</dt><dd>${st.moves?Math.round(st.contra/st.moves*100)+'%':'―'}</dd></div><div><dt>途中の拍頭の完全協和</dt><dd>${st.perf}回</dd></div><div><dt>対旋律の音域</dt><dd>${st.span?st.span+'度':'―'}</dd></div><div><dt>跳躍(3度以上)</dt><dd>${st.leaps}回</dd></div></dl>`;
+  h+=`<dl class="stats"><div><dt>拍頭での反行の割合</dt><dd>${st.moves?Math.round(st.contra/st.moves*100)+'%':'―'}</dd></div><div><dt>途中の拍頭の完全協和</dt><dd>${st.perf}回</dd></div><div><dt>${tonal()?'ソプラノ':'対旋律'}の音域</dt><dd>${st.span?st.span+'度':'―'}</dd></div><div><dt>跳躍(3度以上)</dt><dd>${st.leaps}回</dd></div></dl>`;
   if(judge){
     h+=`<h2>指摘<span>${r.issues.length}件 · クリックで該当箇所を再生</span></h2>`;
-    if(!r.issues.length)h+=!curV.some(Boolean)?`<div class="ok">対旋律を書くと、ここに指摘が出ます。</div>`:r.complete?`<div class="ok"><b>よくできました。</b>${SPECIES[state.sp].name}の規則をすべて満たしています。保存して記録に残しておけます。</div>`:`<div class="ok">いまのところ規則違反はありません。</div>`;
+    if(!r.issues.length)h+=!curV.some(Boolean)?`<div class="ok">${tonal()?'ソプラノ':'対旋律'}を書くと、ここに指摘が出ます。</div>`:r.complete?`<div class="ok"><b>よくできました。</b>${SPECIES[state.sp].name}の規則をすべて満たしています。保存して記録に残しておけます。</div>`:`<div class="ok">いまのところ規則違反はありません。</div>`;
     else h+=issueList(r.issues);
     if(g.global.length)h+='<div class="issues">'+g.global.map(x=>`<div class="issue gl"><span class="sev warn">全体</span><span><span class="it-title">${x.t}</span><span class="pts">−${x.pts}</span></span><span class="it-x">途中の拍頭は、3度・6度を中心にすると2声部が独立して聞こえます。</span></div>`).join('')+'</div>';
   }
@@ -576,28 +639,30 @@ function drawReviewPanel(r){
   $('#panel').innerHTML=h;
 }
 function weakRows(){
-  return Object.entries(store.stats).map(([id,s])=>({id,s,p:(s.n||0)+0.5*(s.nw||0)+2*(s.w||0)-1.5*(s.r||0)})).filter(x=>RULES[x.id]&&((x.s.n||0)+(x.s.nw||0)+(x.s.w||0)+(x.s.r||0))>0).sort((a,b)=>b.p-a.p);
+  const names=ruleNames();
+  return Object.entries(stats()).map(([id,s])=>({id,s,p:(s.n||0)+0.5*(s.nw||0)+2*(s.w||0)-1.5*(s.r||0)})).filter(x=>names[x.id]&&((x.s.n||0)+(x.s.nw||0)+(x.s.w||0)+(x.s.r||0))>0).sort((a,b)=>b.p-a.p);
 }
 function weakHTML(limit){
   const rows=weakRows().slice(0,limit);
-  if(!rows.length)return `<p class="muted">解答を保存すると、誤りの多かった規則がここに並び、そこから優先して出題します。まだ記録がないので、よくある誤りから出題しています。</p>`;
+  if(!rows.length)return tonal()?`<p class="muted">解答を保存すると、誤りの多かった規則がここに並びます。</p>`:`<p class="muted">解答を保存すると、誤りの多かった規則がここに並び、そこから優先して出題します。まだ記録がないので、よくある誤りから出題しています。</p>`;
   const mx=Math.max(...rows.map(x=>(x.s.n||0)+(x.s.nw||0)),1);
   return '<div class="weak">'+rows.map(x=>{const cnt=(x.s.n||0)+(x.s.nw||0),rv=(x.s.r||0)+(x.s.w||0);
-    return `<div class="wrow"><div><div class="w-name">${RULES[x.id]}</div><div class="w-meta">保存した解答で ${cnt}回${rv?` · 復習 ${x.s.r||0}/${rv}問正解`:''}</div></div>${INJECT[x.id]?`<button class="btn" type="button" data-review="${x.id}">復習</button>`:'<span></span>'}<div class="wbar"><i style="width:${Math.max(4,cnt/mx*100)}%"></i></div></div>`;}).join('')+'</div>';
+    return `<div class="wrow"><div><div class="w-name">${ruleNames()[x.id]}</div><div class="w-meta">保存した解答で ${cnt}回${rv?` · 復習 ${x.s.r||0}/${rv}問正解`:''}</div></div>${!tonal()&&INJECT[x.id]?`<button class="btn" type="button" data-review="${x.id}">復習</button>`:'<span></span>'}<div class="wbar"><i style="width:${Math.max(4,cnt/mx*100)}%"></i></div></div>`;}).join('')+'</div>';
 }
 let ioMode=null,ioText='',ioMsg='';
 function drawHistory(){
-  const L=store.history;let h=`<div class="hist-head"><h2>保存した解答</h2><span class="muted">${L.length}件 · この端末のブラウザ内に保存</span></div>`;
+  const L=hist();let h=`<div class="hist-head"><h2>保存した解答${tonal()?'(調性版)':''}</h2><span class="muted">${L.length}件 · この端末のブラウザ内に保存</span></div>`;
   if(!L.length)h+=`<div class="empty">まだ保存した解答はありません。練習画面の「この解答を保存」で追加できます。</div>`;
   else h+=L.map(e=>{const d=new Date(e.t),ds=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
-    return `<div class="hrow"><div><div class="h-title">${SPECIES[e.sp].name} · ${esc(e.label||(cfEntry(e.mode)||{short:''}).short)} · 対旋律が${e.above?'上':'下'}</div><div class="h-sub">${ds} · 誤り ${e.errs} · 注意 ${e.warns}${e.complete?'':' · 未完成'}${e.preset&&e.preset!==PRESETS.fux.name?` · 基準: ${esc(e.preset)}`:''}</div></div>
+    const ttl=tonal()?`${SPECIES[e.sp].name} · ${esc(T.label(T.taskById(e.task)))}`:`${SPECIES[e.sp].name} · ${esc(e.label||(cfEntry(e.mode)||{short:''}).short)} · 対旋律が${e.above?'上':'下'}`;
+    return `<div class="hrow"><div><div class="h-title">${ttl}</div><div class="h-sub">${ds} · 誤り ${e.errs} · 注意 ${e.warns}${e.complete?'':' · 未完成'}${e.preset&&e.preset!==PRESETS.fux.name&&e.preset!==PRESETS_T.tonal.name?` · 基準: ${esc(e.preset)}`:''}</div></div>
       <div class="h-score${e.complete?'':' inc'}">${!e.complete?'未完成':e.pts!=null?`−${e.pts}${e.pass?'<small class="passbadge">合格</small>':''}`:e.score}</div>
       <div class="h-acts"><button class="btn" type="button" data-hopen="${e.id}">${pendingDel==='open:'+e.id?'置き換えて開く':'開く'}</button><button class="btn danger" type="button" data-hdel="${e.id}">${pendingDel===e.id?'本当に削除':'削除'}</button></div></div>`;}).join('');
   $('#histView').innerHTML=h;
   let p=`<h2>よく間違える規則<span>保存した解答と復習の記録</span></h2>${weakHTML(10)}`;
-  p+=`<div class="btnrow"><button class="btn primary" type="button" id="goReview">苦手な規則を復習する</button></div>`;
-  const ds=DRILLS.concat([{id:'fill',title:'穴埋め課題'}]).filter(d=>store.drillStats[d.id]&&store.drillStats[d.id].n);
-  p+=`<h2>ドリルの成績<span>正解 / 回答数</span></h2>`+(ds.length?'<div class="weak">'+ds.map(d=>{const st=store.drillStats[d.id],r=st.ok/st.n;
+  if(!tonal())p+=`<div class="btnrow"><button class="btn primary" type="button" id="goReview">苦手な規則を復習する</button></div>`;
+  const ds=tonal()?[]:DRILLS.concat([{id:'fill',title:'穴埋め課題'}]).filter(d=>store.drillStats[d.id]&&store.drillStats[d.id].n);
+  if(!tonal())p+=`<h2>ドリルの成績<span>正解 / 回答数</span></h2>`+(ds.length?'<div class="weak">'+ds.map(d=>{const st=store.drillStats[d.id],r=st.ok/st.n;
     return `<div class="wrow"><div><div class="w-name">${esc(d.title)}</div><div class="w-meta">${st.ok}/${st.n}問正解 · 最高連続 ${st.best||0}</div></div><span></span><div class="wbar"><i style="width:${Math.max(4,r*100)}%;background:var(--imperfect)"></i></div></div>`;}).join('')+'</div>':'<p class="muted">まだドリルに答えていません。</p>');
   p+=`<h2>記録の書き出し・読み込み<span>バックアップや端末の移行に</span></h2>
     <div class="io"><div class="btnrow"><button class="btn" type="button" id="exFile">ファイルに保存</button><button class="btn" type="button" id="exText">テキストで表示</button><button class="btn" type="button" id="imOpen">読み込む…</button></div>`;
@@ -607,7 +672,8 @@ function drawHistory(){
     <div class="btnrow"><button class="btn danger" type="button" id="imGo">${pendingDel==='import'?'本当に置き換える':'読み込んで置き換える'}</button></div>`;
   if(ioMsg)p+=`<p class="muted">${ioMsg}</p>`;
   p+='</div>';
-  if(L.length||Object.keys(store.stats).length||Object.keys(store.drillStats).length)p+=`<div class="btnrow"><button class="btn danger" type="button" id="wipe">${pendingDel==='*'?'本当にすべて消去':'記録をすべて消去'}</button></div>`;
+  if(tonal()){if(L.length||Object.keys(tstore.stats).length)p+=`<div class="btnrow"><button class="btn danger" type="button" id="wipe">${pendingDel==='*'?'本当にすべて消去':'調性版の記録をすべて消去'}</button></div>`;}
+  else if(L.length||Object.keys(store.stats).length||Object.keys(store.drillStats).length)p+=`<div class="btnrow"><button class="btn danger" type="button" id="wipe">${pendingDel==='*'?'本当にすべて消去':'記録をすべて消去'}</button></div>`;
   p+=`<p class="toast" role="status">${toastMsg}</p>`;
   $('#panel').innerHTML=p;
 }
@@ -625,7 +691,21 @@ const RULE_TEXT={
   4:['掛留',['2拍目(準備、協和音)をタイで次の小節の1拍目へ持ち越す。','持ち越した音が不協和なら、2度下行して協和音に解決する。上声は7-6・4-3・9-8、下声は2-3・4-5・9-10。','持ち越した音が協和なら、どちらへ進んでもよい。','タイを切るのは、掛留がうまく続かないときだけ(五線の下の編集欄で切り替え)。','終止は上声なら7-6-8、下声なら2-3-1。']],
   5:['華麗(混合)',['小節ごとにリズムを選ぶ(五線の下の編集欄)。2分音符・4分音符・タイを組み合わせる。','拍頭は協和音程(タイで持ち越した掛留を除く)。','4分音符の不協和は経過音・刺繍音・カンビアータ、2分音符の弱拍の不協和は経過音だけ。','タイを使った掛留を少なくとも1回入れる。','掛留の不協和は、解決音(2度下)の前に協和音を1つはさんで飾ってもよい(例: 7度 E5 → A4 → 6度 D5)。解決音は同じ小節の中に置く。','8分音符は2つ1組で、弱い拍(2拍目か4拍目)の4分音符1つの代わりに使う。前の音から順次で入り、2つの間も、次の音へも順次で進む(経過音・刺繍音の形)。下行が基本。','8分音符は最初の小節と終止(最後の2小節)では使わない。1曲に1〜2組まで。']]
 };
+// 調性版の規則の一覧(ruleset tonal-2v の名前・段階・点数。DESIGN 4.3、D33〜D38)
+function drawRulesTonal(){
+  const L={error:'誤り',warn:'注意'},rs=T.RULESET.rules;
+  const row=e=>`<li>${esc(e.name.ja)} <small>${L[e.level]} ${e.points}点</small></li>`;
+  let h=`<div class="rules-grid"><div><h3>調性版の書き方</h3><ul><li>和音の進行(コード名)とバスが与えられ、その上にソプラノを書きます。ソプラノのリズムは${SPECIES[state.sp].name}(${SPECIES[state.sp].ratio})です。</li>
+    <li>拍頭の音は和音の構成音にします(第4類の掛留を除く)。</li><li>拍頭以外の非和声音は、第2類で経過音・刺繍音、第3類でこれにカンビアータ・二重刺繍。第4類は掛留(前の和音の構成音で準備し、2度下行で今の和音の構成音へ解決)。第5類はこれらの組み合わせ。</li>
+    <li>導音は主音へ、和音の第7音は2度下行します。始まりは主和音の構成音、終わりはソプラノが主音へ 2→1 か 7→1。</li></ul></div>
+    <div><h3>和音の文脈と声部の規則</h3><ul>${rs.filter(e=>!e.app).map(row).join('')}</ul></div>
+    <div><h3>旋律の規則(厳格版と同じ)</h3><ul>${rs.filter(e=>e.app).map(row).join('')}</ul></div>
+    <div><h3>採点のしかた</h3><ul><li>指摘ごとに、上の点を引きます(3度・6度の連続は厳格版と同じく、4つで1点、5つで2点)。</li><li>書き終えていて「誤り」が0なら合格です。</li></ul></div></div>`;
+  h+=levelsHTML();
+  $('#rulesBody').innerHTML=h;
+}
 function drawRules(){
+  if(tonal()){drawRulesTonal();return;}
   const sp=RULE_TEXT[state.sp];
   let h=`<div class="rules-grid"><div><h3>${SPECIES[state.sp].name}(${sp[0]})の要点</h3><ul>${sp[1].map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
   RULE_TEXT.common.forEach(([t,l])=>{h+=`<div><h3>${t}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;});
@@ -635,12 +715,12 @@ function drawRules(){
   $('#rulesBody').innerHTML=h;
 }
 function levelsHTML(){
-  const pk=presetOf(state.levels),L={err:'誤り',warn:'注意',off:'無視'};
-  let h=`<section class="levels"><h3>判定の基準</h3><p class="muted">規則ごとに「誤り」「注意」「無視」を選べます。誤りは合格の妨げになり、注意は直すとよい点、無視は表示も採点もしません。どこからを違反とみなすかの線引きは変わりません。解答例と復習の問題は、いつもフックス厳格の基準で作ります。</p>
-  <div class="row"><label class="mini" for="lvPreset">基準</label><select id="lvPreset">${Object.entries(PRESETS).map(([k,p])=>`<option value="${k}"${k===pk?' selected':''}>${p.name}</option>`).join('')}${pk?'':'<option value="" selected>カスタム</option>'}</select></div>
+  const pk=presetOf(state.levels),L={err:'誤り',warn:'注意',off:'無視'},names=ruleNames(),def=tonal()?T.RULE_LV:RULE_LV;
+  let h=`<section class="levels"><h3>判定の基準</h3><p class="muted">規則ごとに「誤り」「注意」「無視」を選べます。誤りは合格の妨げになり、注意は直すとよい点、無視は表示も採点もしません。どこからを違反とみなすかの線引きは変わりません。${tonal()?'基準は厳格版と調性版で別々に持ちます。':'解答例と復習の問題は、いつもフックス厳格の基準で作ります。'}</p>
+  <div class="row"><label class="mini" for="lvPreset">基準</label><select id="lvPreset">${Object.entries(presets()).map(([k,p])=>`<option value="${k}"${k===pk?' selected':''}>${p.name}</option>`).join('')}${pk?'':'<option value="" selected>カスタム</option>'}</select></div>
   <ul class="lvlist">`;
-  for(const id of Object.keys(RULES)){const cur=state.levels[id]||RULE_LV[id],chg=!!state.levels[id];
-    h+=`<li${chg?' class="chg"':''}><span>${RULES[id]}${chg?`<small>既定: ${L[RULE_LV[id]]}</small>`:''}</span><select data-lv="${id}" aria-label="${RULES[id]}">${['err','warn','off'].map(v=>`<option value="${v}"${v===cur?' selected':''}>${L[v]}</option>`).join('')}</select></li>`;}
+  for(const id of Object.keys(names)){const cur=state.levels[id]||def[id],chg=!!state.levels[id];
+    h+=`<li${chg?' class="chg"':''}><span>${names[id]}${chg?`<small>既定: ${L[def[id]]}</small>`:''}</span><select data-lv="${id}" aria-label="${names[id]}">${['err','warn','off'].map(v=>`<option value="${v}"${v===cur?' selected':''}>${L[v]}</option>`).join('')}</select></li>`;}
   return h+'</ul></section>';
 }
 function setLevels(lv){const b=document.querySelector('.drawer-body'),y=b?b.scrollTop:0;state.levels=cleanLevels(lv);savePrefs();drawRules();render();if(b)b.scrollTop=y;}
@@ -648,7 +728,7 @@ function setLevels(lv){const b=document.querySelector('.drawer-body'),y=b?b.scro
 /* ================= drawer ================= */
 function openDrawer(kind){
   drawer=kind;const d=$('#drawer');
-  $('#drawerTitle').textContent=kind==='rules'?`${SPECIES[state.sp].name}の規則`:'定旋律の管理';
+  $('#drawerTitle').textContent=kind==='rules'?(tonal()?`調性版(${SPECIES[state.sp].name})の規則`:`${SPECIES[state.sp].name}の規則`):'定旋律の管理';
   $('#paneRules').hidden=kind!=='rules';$('#paneCf').hidden=kind!=='cf';
   d.hidden=false;$('#drawerBack').hidden=false;
   if(kind==='rules')drawRules();else drawCfTools();
@@ -923,11 +1003,17 @@ function drawMbar(r){
 function render(){
   if(state.compare&&state.compare.key!==cmpKey())state.compare=null;
   refreshSlots();
-  const r=analyze(ctx());lastR=r;const v=state.view;
+  const r=judgeNow(ctx());lastR=r;const v=state.view;
   document.querySelectorAll('[data-show]').forEach(el=>{el.hidden=!el.dataset.show.split(' ').includes(v);});
+  // 版だけで使うもの(data-ed-only)と、調性版で隠すタブ(学ぶ・ドリル・復習)
+  document.querySelectorAll('[data-ed-only]').forEach(el=>{if(el.dataset.edOnly!==state.edition)el.hidden=true;else if(!el.dataset.show)el.hidden=false;});
+  document.querySelectorAll('.tabs [data-view]').forEach(b=>{b.hidden=tonal()&&!['practice','history'].includes(b.dataset.view);});
+  document.querySelectorAll('#edSeg [data-ed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ed===state.edition));
+  {const vs=$('#voiceSel').options,[a,b]=tonal()?['バスのみ','ソプラノのみ']:['定旋律のみ','対旋律のみ'];vs[1].textContent=a;vs[2].textContent=b;}
+  if(tonal())$('#taskSel').value=curTask().id;
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));
-  $('#subTitle').textContent=v==='learn'?`学ぶ · ${SPECIES[learn.sp].name}`:v==='drill'?`ドリル · ${drillInfo(drill.id).title}`:v==='history'?'記録':v==='review'?`復習 · ${SPECIES[state.sp].name}`:`${SPECIES[state.sp].name} · ${SPECIES[state.sp].ratio}`;
-  {const pk=presetOf(state.levels);$('#rulesBtn').textContent=`${SPECIES[state.sp].name}の規則`+(pk==='fux'?'':` · ${presetName(state.levels)}`);}
+  $('#subTitle').textContent=v==='learn'?`学ぶ · ${SPECIES[learn.sp].name}`:v==='drill'?`ドリル · ${drillInfo(drill.id).title}`:v==='history'?'記録':v==='review'?`復習 · ${SPECIES[state.sp].name}`:`${tonal()?'調性 · ':''}${SPECIES[state.sp].name} · ${SPECIES[state.sp].ratio}`;
+  {const pk=presetOf(state.levels);$('#rulesBtn').textContent=(tonal()?'調性版の規則':`${SPECIES[state.sp].name}の規則`)+(pk==='fux'||pk==='tonal'?'':` · ${presetName(state.levels)}`);}
   drawMbar(r);
   if(v==='history'){drawHistory();return;}
   if(v==='drill'){drawDrill();return;}
@@ -951,14 +1037,19 @@ function render(){
 /* ================= save / history / review ================= */
 function recordStats(r){
   const seen={};r.issues.forEach(x=>{if(seen[x.id])return;seen[x.id]=1;
-    const s=store.stats[x.id]||(store.stats[x.id]={n:0,nw:0,r:0,w:0});if(x.lv==='err')s.n++;else s.nw++;s.sp=state.sp;s.t=Date.now();});
+    const st=stats(),s=st[x.id]||(st[x.id]={n:0,nw:0,r:0,w:0});if(x.lv==='err')s.n++;else s.nw++;s.sp=state.sp;s.t=Date.now();});
 }
 function saveAnswer(){
   const r=lastR;if(!Object.keys(state.cp).length){toast('保存する音がまだありません。');return;}
   const {e,w,g}=scoreOf(r),snap=snapshot();
-  const last=store.history.find(x=>x.key===dkey());
+  const last=hist().find(x=>x.key===dkey());
   if(last&&JSON.stringify({cp:last.cp,rhythm:last.rhythm,ties:last.ties})===JSON.stringify(snap)){last.t=Date.now();persist();toast('同じ解答がすでに保存されています(日時を更新しました)。');return;}
-  store.history.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:Date.now(),key:dkey(),sp:state.sp,mode:state.mode,label:(cfEntry(state.mode)||{short:''}).short,cfNotes:cf().map(noteStr).join(' '),above:state.above,
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  if(tonal()){tstore.history.unshift({id,t:Date.now(),key:dkey(),sp:state.sp,task:curTask().id,cp:snap.cp,rhythm:snap.rhythm,ties:snap.ties,
+    preset:presetName(state.levels),pts:g.total,pass:g.pass,errs:e,warns:w,complete:r.complete});
+    if(tstore.history.length>300)tstore.history.length=300;
+    recordStats(r);tdirty=true;persist();toast('保存しました。「記録」タブで見返せます。');return;}
+  store.history.unshift({id,t:Date.now(),key:dkey(),sp:state.sp,mode:state.mode,label:(cfEntry(state.mode)||{short:''}).short,cfNotes:cf().map(noteStr).join(' '),above:state.above,
     cp:snap.cp,rhythm:snap.rhythm,ties:snap.ties,preset:presetName(state.levels),pts:g.total,pass:g.pass,errs:e,warns:w,complete:r.complete});
   if(store.history.length>300)store.history.length=300;
   recordStats(r);
@@ -966,20 +1057,21 @@ function saveAnswer(){
 }
 function openHistory(id){
   if(state.fill)quitFill();
-  const e=store.history.find(x=>x.id===id);if(!e)return;
+  const e=hist().find(x=>x.id===id);if(!e)return;
   leaveReview();
+  if(tonal()){state.sp=e.sp;state.task=e.task;}else{
   if(!cfEntry(e.mode)){
     if(!e.cfNotes){toast('この解答の定旋律は削除されているため開けません。');return;}
     store.cfs.push({id:e.mode,kind:'user',label:e.label||'復元した定旋律',notes:e.cfNotes,t:Date.now()});refreshCfSelect();
   }
-  state.sp=e.sp;state.mode=e.mode;state.above=e.above;
+  state.sp=e.sp;state.mode=e.mode;state.above=e.above;}
   state.cp=JSON.parse(JSON.stringify(e.cp));state.rhythm=(e.rhythm||[]).slice();state.ties=(e.ties||[]).slice();
   state.hist=[];state.future=[];state.focus=[];state.example=false;state.compare=null;state.checkedSig=null;state.sel=0;state.view='practice';saveDraft();
   toast('記録の解答を開きました。');
 }
 // Opening a record replaces the draft kept for the same species, cantus firmus and voice position.
 function openConflict(id){
-  const e=store.history.find(x=>x.id===id);if(!e)return false;const d=store.drafts[e.key];
+  const e=hist().find(x=>x.id===id);if(!e)return false;const d=drafts()[e.key];
   if(!d||!d.cp||!Object.keys(d.cp).length)return false;
   return JSON.stringify({cp:d.cp,rhythm:d.rhythm||[],ties:d.ties||[]})!==JSON.stringify({cp:e.cp,rhythm:e.rhythm||[],ties:e.ties||[]});
 }
@@ -1085,7 +1177,8 @@ function drawCfTools(){
 }
 
 /* ================= export / import ================= */
-function exportJSON(){return JSON.stringify({app:'gradus',format:3,exported:new Date().toISOString(),data:store},null,1);}
+// 調性版の記録は tonal に入れる(format は 3 のまま。古い版は tonal を読まない)
+function exportJSON(){return JSON.stringify({app:'gradus',format:3,exported:new Date().toISOString(),data:store,tonal:tstore},null,1);}
 function exportFile(){
   const txt=exportJSON(),d=new Date(),name=`gradus-記録-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
   try{const url=URL.createObjectURL(new Blob([txt],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);}catch(e){}
@@ -1096,16 +1189,20 @@ function importFrom(text){
   const d=o&&o.app==='gradus'&&o.data?o.data:null;
   if(!d||typeof d!=='object'||!Array.isArray(d.history||[])){ioMsg='Gradus の記録として読み取れませんでした。';render();return;}
   // 書き出した記録には規則 id(prefs.levels・stats)が入る。format 2 以前の記録は旧 id なので直す
-  store={drafts:{},prefs:{},history:[],stats:{},cfs:[],cfSeq:0,drillStats:{},...migrateIds(d)};normStore();persistNow();
+  store={drafts:{},prefs:{},history:[],stats:{},cfs:[],cfSeq:0,drillStats:{},...migrateIds(d)};normStore();
+  // 調性版の記録が無い書き出し(調性版より前の版のもの)では、今の調性版の記録を残す
+  const hadT=isObj(o.tonal);if(hadT){tstore={drafts:{},prefs:{},history:[],stats:{},...o.tonal};normTStore();tdirty=true;}
+  const ed=store.prefs.edition==='tonal'?'tonal':'strict';strictKeep=null;state.edition='strict';
+  persistNow();
   ioMode=null;ioText='';ioMsg='';pendingDel=null;
-  applyPrefs(store.prefs);
-  refreshCfSelect();loadDraft();toast(`記録を読み込みました(保存した解答 ${store.history.length}件)。`);
+  applyPrefs(store.prefs);if(ed==='tonal')setEdition('tonal',true);
+  refreshCfSelect();loadDraft();toast(`記録を読み込みました(保存した解答 ${store.history.length}件${hadT?`、調性版 ${tstore.history.length}件`:''})。`);
 }
 
 // Used at start-up and after an import, so an imported record brings its settings along (MIDI stays as it is).
 function applyPrefs(pf){
   state.sp=SPECIES[pf.sp]?pf.sp:1;state.mode=cfEntry(pf.mode)?pf.mode:'dorian';state.above=pf.above!==false;
-  state.hints=pf.hint===true;state.zoom=ZOOMS.includes(pf.zoom)?pf.zoom:1;$('#zoomSel').value=String(state.zoom);state.levels=cleanLevels(pf.levels);
+  state.hints=pf.hint===true;state.zoom=ZOOMS.includes(pf.zoom)?pf.zoom:1;$('#zoomSel').value=String(state.zoom);state.levels=cleanLevels(pf.levels,'strict');
   state.fb=pf.fb==='check'?'check':'live';state.ivMode=['raw','simple','quality'].includes(pf.ivMode)?pf.ivMode:'raw';
   const tp=+pf.tempo,t=$('#tempo');
   if(tp>=+t.min&&tp<=+t.max){t.value=tp;$('#tempoVal').textContent='♩ = '+tp;}
@@ -1194,14 +1291,14 @@ if(window.ResizeObserver)new ResizeObserver(()=>{drawMiniMap();}).observe(svgEl)
 matchMedia('(max-width:920px)').addEventListener('change',()=>render());
 svgEl.addEventListener('pointermove',e=>{const g=$('#ghost');if(!g)return;if(e.pointerType!=='mouse'){g.innerHTML='';return;}
   const p=pt(e);if(!p||(curV[p.i]&&curV[p.i].s===p.s)){g.innerHTML='';return;}
-  g.innerHTML=geo?headSVG({s:p.s,a:0},geo.slotX[p.i],'ghost'):noteSVG({s:p.s,a:0},curS[p.i].x,'ghost',curS[p.i].dur,state.above?'up':'down');});
+  g.innerHTML=geo?headSVG({s:p.s,a:defA(p.s)},geo.slotX[p.i],'ghost'):noteSVG({s:p.s,a:defA(p.s)},curS[p.i].x,'ghost',curS[p.i].dur,state.above?'up':'down');});
 svgEl.addEventListener('pointerleave',()=>{const g=$('#ghost');if(g)g.innerHTML='';});
 svgEl.addEventListener('click',e=>{const p=pt(e);if(!p)return;ensureAudio();state.sel=p.i;
   const cur=curV[p.i];if(cur&&cur.s===p.s){state.focus=[];render();playSlot(p.i);return;}
-  setNote(p.i,{s:p.s,a:0});});
+  setNote(p.i,{s:p.s,a:defA(p.s)});});
 function setAcc(a){const cur=curV[state.sel];if(!cur||cur.a===a)return;setNote(state.sel,{s:cur.s,a});}
 function moveNote(dir){const i=state.sel,cur=curV[i],[lo,hi]=vrange(),c=cf()[curS[i].m];
-  const s=cur?cur.s+dir:(state.above?c.s+2:c.s-5);setNote(i,{s:Math.max(lo,Math.min(hi,s)),a:0});}
+  const s0=cur?cur.s+dir:tonal()?c.s+14:(state.above?c.s+2:c.s-5),s=Math.max(lo,Math.min(hi,s0));setNote(i,{s,a:defA(s)});}
 function selStep(dir){const L=editList();const j=dir>0?L.find(x=>x>state.sel):[...L].reverse().find(x=>x<state.sel);
   if(j!=null){state.sel=j;state.focus=[];render();}}
 document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{ensureAudio();const a=b.dataset.act;
@@ -1249,6 +1346,7 @@ $('#panel').addEventListener('click',e=>{
   else if(id==='imOpen'){ioMode='import';ioText='';ioMsg='';render();}
   else if(id==='imGo'){const t=$('#imText').value.trim();if(!t){ioMsg='読み込むテキストがありません。';render();return;}
     if(pendingDel!=='import'){ioText=t;armDelete('import');return;}importFrom(t);}
+  else if(id==='wipe'&&tonal()){if(pendingDel!=='*'){armDelete('*');return;}tstore.history=[];tstore.stats={};tdirty=true;persist();pendingDel=null;toast('調性版の記録(保存した解答・よく間違える規則)を消去しました。');}
   else if(id==='wipe'){if(pendingDel!=='*'){armDelete('*');return;}store.history=[];store.stats={};store.drillStats={};persist();pendingDel=null;toast('記録(保存した解答・よく間違える規則・ドリルの成績)を消去しました。');}
 });
 $('#panel').addEventListener('change',e=>{
@@ -1261,9 +1359,9 @@ $('#drPlay').addEventListener('click',playSnippet);
 $('#histView').addEventListener('click',e=>{
   const o=e.target.closest('[data-hopen]'),d=e.target.closest('[data-hdel]');
   if(o){const id=o.dataset.hopen;
-    if(openConflict(id)&&pendingDel!=='open:'+id){armDelete('open:'+id);toast('同じ類・定旋律・位置の書きかけの解答があります。開くと置き換わります。もう一度押すと開きます。');return;}
+    if(openConflict(id)&&pendingDel!=='open:'+id){armDelete('open:'+id);toast(tonal()?'同じ類・課題の書きかけの解答があります。開くと置き換わります。もう一度押すと開きます。':'同じ類・定旋律・位置の書きかけの解答があります。開くと置き換わります。もう一度押すと開きます。');return;}
     pendingDel=null;openHistory(id);}
-  if(d){const id=d.dataset.hdel;if(pendingDel!==id){armDelete(id);return;}store.history=store.history.filter(x=>x.id!==id);pendingDel=null;persist();toast('削除しました。');}
+  if(d){const id=d.dataset.hdel;if(pendingDel!==id){armDelete(id);return;}if(tonal()){tstore.history=tstore.history.filter(x=>x.id!==id);tdirty=true;}else store.history=store.history.filter(x=>x.id!==id);pendingDel=null;persist();toast('削除しました。');}
 });
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
   const v=b.dataset.view;if(v===state.view)return;
@@ -1290,7 +1388,7 @@ document.querySelectorAll('[data-drawer]').forEach(b=>b.addEventListener('click'
 $('#drawerClose').addEventListener('click',closeDrawer);
 $('#drawerBack').addEventListener('click',closeDrawer);
 $('#rulesBody').addEventListener('change',e=>{const t=e.target;
-  if(t.id==='lvPreset'&&PRESETS[t.value]){setLevels(PRESETS[t.value].levels);toast(`判定の基準を「${PRESETS[t.value].name}」にしました。`);}
+  if(t.id==='lvPreset'&&presets()[t.value]){const p=presets()[t.value];setLevels(p.levels);toast(`判定の基準を「${p.name}」にしました。`);}
   else if(t.dataset.lv)setLevels({...state.levels,[t.dataset.lv]:t.value});});
 $('#mbar').addEventListener('click',()=>{$('#panel').scrollIntoView({behavior:'smooth',block:'start'});});
 document.addEventListener('keydown',e=>{
@@ -1331,7 +1429,10 @@ $('#paneCf').addEventListener('click',e=>{if(e.target.id!=='cfDel')return;const 
   if(pendingDel!=='cf:'+id){armDelete('cf:'+id);return;}
   pendingDel=null;removeCF(id);cfMsg='';state.mode='dorian';loadDraft();saveDraft();refreshCfSelect();render();toast('定旋律を削除しました(保存した解答の記録は残ります)。');});
 function setPos(ab){if(state.above===ab)return;if(!fillGuard('pos'))return;if(state.playing)stopPlayback();saveDraft();state.above=ab;loadDraft();saveDraft();render();}
-$('#posAbove').addEventListener('click',()=>setPos(true));$('#posBelow').addEventListener('click',()=>setPos(false));
+$('#posAbove').addEventListener('click',()=>setPos(true));
+$('#edSeg').addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(b)setEdition(b.dataset.ed);});
+{const ts=$('#taskSel');ts.innerHTML=T.TASKS.map(x=>`<option value="${x.id}">${esc(T.label(x))}(${esc(T.chordNames(x).map(b=>b.join(' ')).join(' | '))})</option>`).join('');
+  ts.addEventListener('change',()=>{if(state.playing)stopPlayback();saveDraft();state.task=ts.value;loadDraft();saveDraft();render();});}$('#posBelow').addEventListener('click',()=>setPos(false));
 $('#playBtn').addEventListener('click',()=>playAll());
 $('#tempo').addEventListener('input',e=>{$('#tempoVal').textContent='♩ = '+e.target.value;});
 $('#tempo').addEventListener('change',()=>{if(state.view!=='review')savePrefs();});
@@ -1345,9 +1446,12 @@ $('#cmpBtn').addEventListener('click',()=>{if(!fillGuard('cmp'))return;if(state.
 $('#fillBtn').addEventListener('click',()=>{if(state.fill){toast('穴埋め課題の途中です。右の「やめる」で終われます。');return;}startFill();});
 
 /* ================= boot ================= */
-loadStore();
+loadStore();loadTStore();
 const pf=store.prefs||{};
 applyPrefs(pf);
+// 版: URL(?ed=tonal、Claude 上のページ向けに #ed=tonal も)があればそれ、無ければ前回の版
+{const q=new URLSearchParams(location.search).get('ed'),h=(location.hash.match(/ed=(tonal|strict)/)||[])[1],ed=q||h||pf.edition;
+  if(ed==='tonal'){tdirty=true;setEdition('tonal',true);}}
 if(navigator.requestMIDIAccess){
   $('#midiBtn').hidden=false;
   $('#midiBtn').addEventListener('click',()=>{if(midiOn)midiDisable();else midiEnable(false);});

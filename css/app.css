@@ -257,6 +257,13 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .climax{fill:var(--accent)}
 .climax.warn{fill:var(--warn)}
 .distag.pend{fill:var(--faint)}
+/* 調性版: 和音記号と、和音の構成音の役割(度数)の印 */
+.chordsym{font-family:"Noto Sans JP",sans-serif;font-weight:700;font-size:calc(13px*var(--tz,1));fill:var(--ink)}
+.distag.ct{fill:var(--muted)}
+.lg-nct{color:var(--dis)}
+.edrow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.edrow .seg button{padding:4px 12px;min-height:28px}
+.edrow .lab{font-size:11px;letter-spacing:.08em;color:var(--muted)}
 .sol .nb{fill:none;stroke:var(--perfect);stroke-width:2}
 .sol .hole{display:none}
 .stem.sol{stroke:var(--perfect);stroke-dasharray:3 2}

@@ -19,7 +19,8 @@ const keyOf=s=>`${LET[s%7]}/${Math.floor(s/7)}`;
 const ACC={1:'#',[-1]:'b',0:'n'};
 
 /* ---- 1回の浄書 ----
- * model: {cf:[{s,a}], slots:[{m,b,dur,rest,optRest,tiedFrom,tieTo}], vals:[{s,a}|null], above, MW, col:{ink,staff,cp,faint}}
+ * model: {cf:[{s,a}], slots:[{m,b,dur,rest,optRest,tiedFrom,tieTo}], vals:[{s,a}|null], above, MW, col:{ink,staff,cp,faint}, cpSS?, topPad?}
+ *   cpSS: 対旋律の声域の予想(音部記号を選ぶ。省くと定旋律から5度上・下)、topPad: 上の段の上に足す余白
  * 返り値 geo: {inner, W, H, slotX, slotL, slotR, cfX, measX, measW, noteStart, up, lo, cpStaff, cfStaff, top, bottom}
  */
 let host=null;const cache=new Map();
@@ -33,14 +34,14 @@ function engrave(model){
 function engraveNow(md){
   const V=VF(),{cf,slots,vals,above,MW,col}=md,n=cf.length;
   // 声部ごとの音部記号(対旋律はまだ書かれていなくても変わらないよう、定旋律から予想した声域で決める)
-  const cfSS=cf.map(x=>x.s),cpSS=cf.map(x=>x.s+(above?5:-5));
+  const cfSS=cf.map(x=>x.s),cpSS=md.cpSS||cf.map(x=>x.s+(above?5:-5));   // md.cpSS: 調性版はソプラノの音域で決める
   const cfClef=pickClef(cfSS,above?'bass':'treble'),cpClef=pickClef(cpSS,above?'treble':'bass');
   const upClef=above?cpClef:cfClef,loClef=above?cfClef:cpClef;
   // 段の縦位置: 上の段の上と、2段の間に加線の音が入る余白をとる
   const upSS=above?vals.filter(Boolean).map(v=>v.s).concat(cpSS):cfSS, loSS=above?cfSS:vals.filter(Boolean).map(v=>v.s).concat(cpSS);
   const upHi=Math.max(...upSS)-CLEF[upClef].top, upLo=CLEF[upClef].bot-Math.min(...upSS), loHi=Math.max(...loSS)-CLEF[loClef].top, loLo=CLEF[loClef].bot-Math.min(...loSS);
   const SP=10,STEP=SP/2;
-  const upTop=26+Math.max(0,upHi)*STEP+10;                       // 上の段の第5線
+  const upTop=26+(md.topPad||0)+Math.max(0,upHi)*STEP+10;   // md.topPad: 調性版の和音記号の行                       // 上の段の第5線
   const gap=Math.max(38,20+Math.max(0,upLo)*STEP+Math.max(0,loHi)*STEP);  // 2段の間: 譜表の間隔3.8つ分(VexFlow の例は4つ分。このアプリの値。最高音の印を下の段の上に置く余白を含む)。加線の音が入るときは広げる
   const loTop=upTop+4*SP+gap;                                     // 下の段の第5線
   const bottom=loTop+4*SP+Math.max(0,loLo)*STEP+14;

@@ -23,6 +23,7 @@
     <header>
       <p class="eyebrow">J. J. フックス『Gradus ad Parnassum』(1725)の類別対位法</p>
       <h1>Gradus 対位法ドリル<small id="subTitle">第1類 · 1対1</small></h1>
+      <div class="edrow"><span class="lab" id="edLab">版</span><div class="seg" role="group" aria-labelledby="edLab" id="edSeg"><button type="button" data-ed="strict">厳格(フックス)</button><button type="button" data-ed="tonal">調性</button></div></div>
     </header>
     <nav class="tabs" role="tablist" aria-label="画面">
       <button type="button" role="tab" data-view="learn">学ぶ</button>
@@ -37,9 +38,11 @@
   <section class="taskbar" aria-label="課題" data-show="practice">
     <div class="grp"><span class="lab">類</span>
       <div class="seg sp-seg" role="group" aria-label="類" id="spSeg"></div></div>
-    <div class="grp grow"><label class="lab" for="cfSel">定旋律</label>
+    <div class="grp grow" data-ed-only="tonal"><label class="lab" for="taskSel">課題(和音の進行とバス)</label>
+      <div class="row"><select id="taskSel"></select></div></div>
+    <div class="grp grow" data-ed-only="strict"><label class="lab" for="cfSel">定旋律</label>
       <div class="row"><select id="cfSel"></select><button class="btn" id="quickGen" type="button" title="新しい定旋律を自動生成します">新しい定旋律</button><button class="btn ghost-btn" type="button" data-drawer="cf" aria-controls="drawer">定旋律の管理…</button></div></div>
-    <div class="grp keeplab"><span class="lab">対旋律の位置</span>
+    <div class="grp keeplab" data-ed-only="strict"><span class="lab">対旋律の位置</span>
       <div class="seg" role="group" aria-label="対旋律の位置"><button id="posAbove" type="button">上</button><button id="posBelow" type="button">下</button></div></div>
     <div class="grp end"><span class="lab">&nbsp;</span>
       <button class="btn ghost-btn" type="button" data-drawer="rules" aria-controls="drawer" id="rulesBtn">第1類の規則</button></div>
@@ -59,8 +62,8 @@
           <div class="row">
             <button class="btn" id="undoBtn" type="button" title="元に戻す(Ctrl+Z)">元に戻す</button>
             <button class="btn" id="redoBtn" type="button" title="やり直す(Ctrl+Shift+Z)">やり直す</button>
-            <button class="btn" id="cmpBtn" type="button" data-show="practice" aria-pressed="false">解答例と比べる</button>
-            <button class="btn" id="fillBtn" type="button" data-show="practice" title="解答の2〜3か所だけを空け、そこを埋める練習">穴埋め</button>
+            <button class="btn" id="cmpBtn" type="button" data-show="practice" data-ed-only="strict" aria-pressed="false">解答例と比べる</button>
+            <button class="btn" id="fillBtn" type="button" data-show="practice" data-ed-only="strict" title="解答の2〜3か所だけを空け、そこを埋める練習">穴埋め</button>
             <button class="btn" id="clearBtn" type="button" data-show="practice">消去</button>
             <button class="btn" id="midiBtn" type="button" aria-pressed="false" hidden>MIDI鍵盤を使う</button>
           </div>
@@ -91,7 +94,9 @@
         <div class="legend">
           <span><i class="sw" style="background:var(--perfect)"></i>完全協和(1・5・8度)</span>
           <span><i class="sw" style="background:var(--imperfect)"></i>不完全協和(3・6度)</span>
-          <span><i class="sw" style="background:var(--dis)"></i>不協和(経 経過音・刺 刺繍音・掛 掛留・カ カンビアータ・保 前後が未入力で判定保留)</span>
+          <span data-ed-only="strict"><i class="sw" style="background:var(--dis)"></i>不協和(経 経過音・刺 刺繍音・掛 掛留・カ カンビアータ・保 前後が未入力で判定保留)</span>
+          <span data-ed-only="tonal"><i class="sw" style="background:var(--dis)"></i>不協和</span>
+          <span data-ed-only="tonal"><span>音の役割: R 根音・3 第3音・5 第5音・7 第7音(和音の構成音) / 経 経過音・刺 刺繍音・カ カンビアータ・二 二重刺繍・掛 掛留・<b class="lg-nct">非</b> 使えない非和声音・保 前後が未入力で判定保留</span></span>
           <span>反 反行 · 斜 斜行 · 並 並行 · 平 平行</span>
           <label class="ivmode"><span>音程の表示</span><select id="ivSel" aria-label="音程の表示"><option value="raw">実際の度数</option><option value="simple">単音程(10→3)</option><option value="quality">長短付き(M6・m3)</option></select></label>
         </div>

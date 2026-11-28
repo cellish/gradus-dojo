@@ -300,11 +300,12 @@ t('saved data: migrateIds does not change its input, and reads exported records 
   assert.equal(G.migrateIds(null),null);
   assert.deepEqual(G.RENAMED,{antiparallel:'contrary',leapBig:'leap',range:'ambitus'});
 });
-t('saved data: app.js writes only gradus-v3 and migrates imported records',()=>{
+t('saved data: app.js writes only gradus-v3 (and the tonal edition\'s own gradus-tonal-v1) and migrates imported records',()=>{
   const src=require('fs').readFileSync(__dirname+'/../js/app.js','utf8');
   assert(/const STORE=G\.STORE_KEY;/.test(src));
+  assert(/const TSTORE='gradus-tonal-v1';/.test(src));   // the tonal edition keeps its data apart from gradus-v3 (DESIGN 4.4)
   const writes=[...src.matchAll(/localStorage\.(setItem|removeItem)\(([^,)]+)/g)].map(m=>m[2]);
-  assert.deepEqual(writes,['STORE']);
+  assert.deepEqual(writes,['STORE','TSTORE']);
   assert(/readStore\(k=>localStorage\.getItem\(k\)\)/.test(src));
   assert(/\.\.\.migrateIds\(d\)/.test(src),'importFrom must migrate old ids');
 });
