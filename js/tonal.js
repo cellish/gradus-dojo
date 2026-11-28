@@ -95,10 +95,20 @@ const NAMES={},RULE_LV={},POINTS={};
 RULESET.rules.forEach(e=>{NAMES[e.rule]=e.name.ja;RULE_LV[e.rule]=e.level==='error'?'err':'warn';POINTS[e.rule]=e.points;});
 const fromCore=x=>({id:x.rule,lv:x.level==='error'?'err':'warn',cols:[...new Set(x.refs.map(r=>r.col))].sort((a,b)=>a-b),t:NAMES[x.rule],x:x.msg});
 const core=n=>({step:n.s,alter:n.a});
+// ctx の解答 → GR の形の cp(書けるスロットの音だけ)
+function cpOf(c){const cp={};c.slots.forEach((s,i)=>{if(GE.editable(s)&&c.vals[i])cp[GE.skey(s)]=c.vals[i];});return cp;}
+// t が無い(厳格版の解答を tonal-2v で判定し直す。DESIGN 4.4)ときは、調・和音の無い楽譜データ。声部は上から S・B
+// (tonal-2v の range が声部の id で音域を引くため。対旋律が下なら、対旋律が B)
+function scoreOfCtx(c,t){
+  const g={sp:c.sp,cp:cpOf(c),rhythm:c.rhythm,ties:c.ties};
+  if(t)return toScore(t,g);
+  const sc=GE.toScore(Object.assign(g,{cf:c.cf,above:c.above}));
+  sc.parts[0].id='S';sc.parts[1].id='B';
+  return sc;
+}
 function viewOf(c,t){
-  const S=c.slots,V=c.vals,cp={};
-  S.forEach((s,i)=>{if(GE.editable(s)&&V[i])cp[GE.skey(s)]=V[i];});
-  const view=DC.columns(toScore(t,{sp:c.sp,cp,rhythm:c.rhythm,ties:c.ties}),{species:c.sp});
+  const S=c.slots;
+  const view=DC.columns(scoreOfCtx(c,t),{species:c.sp});
   if(view.columns.length!==S.length)throw new Error(`tonal: 列 ${view.columns.length} とスロット ${S.length} の数が合わない`);
   return view;
 }
@@ -132,6 +142,19 @@ function analyze(c,t){
   issues.sort((a,b)=>(a.lv===b.lv?0:a.lv==='err'?-1:1)||a.cols[0]-b.cols[0]);
   return {issues,iv:base.iv,mo:base.mo,dis:roles(c,view,found),missing:base.missing,complete:base.complete,la:base.la,stats:base.stats};
 }
+/* ================= 別の版で判定し直す(DESIGN 4.4) =================
+ * 調性 → 厳格: 解答を楽譜データにし、fromScore で GR の形に戻して(バス = 定旋律)、厳格版の analyze で判定する。
+ * 厳格 → 調性: 和音も調も無いので、和音と調を使う規則(CHORD_RULES)は何も出さない。声部対と旋律の規則だけを tonal-2v で判定する。 */
+const CHORD_RULES=['chordTone','nct','susp','prep','bassNote','sixFour','third','ltDouble','ltOuter','seventh','first','last','outOfKey'];
+function crossStrict(c,t,levels){
+  const g=GE.fromScore(toScore(t,{sp:c.sp,cp:cpOf(c),rhythm:c.rhythm,ties:c.ties})).data;
+  const S=GE.buildSlots(g.sp,g.cf.length,g.rhythm,g.ties);
+  return GE.analyze({sp:g.sp,cf:g.cf,above:g.above,slots:S,vals:GE.valsOf(S,g.cp),rhythm:g.rhythm,ties:g.ties,levels});
+}
+const crossTonal=(c,levels)=>analyze(Object.assign({},c,{levels}),null);
+// a の指摘ごとに、b に同じ規則 id で位置(列)の重なる指摘があるか。無いものが「その版だけで出る指摘」
+const matched=(a,b)=>a.map(x=>b.some(y=>y.id===x.id&&y.cols.some(k=>x.cols.includes(k))));
+
 // 採点: 点数は ruleset tonal-2v(D38)。3度・6度の連続は厳格版と同じく累進。全体の減点(完全協和の使いすぎ)は厳格版だけのもの
 const pointsOf=x=>x.id==='run'?Math.max(1,x.cols.length-3):(POINTS[x.id]||1);
 function grade(r){
@@ -141,7 +164,7 @@ function grade(r){
 }
 
 const GT={TASKS,taskById,bassOf,chordNames,chordsOf,label,toScore,taskFromScore,RULESET,
-  keyAlter,alterChoices,APP,NAMES,RULE_LV,POINTS,analyze,grade,pointsOf,viewOf};
+  keyAlter,alterChoices,APP,NAMES,RULE_LV,POINTS,analyze,grade,pointsOf,viewOf,CHORD_RULES,crossStrict,crossTonal,matched};
 root.GT=GT;
 if(typeof module!=='undefined'&&module.exports)module.exports=GT;
 })(typeof self!=='undefined'?self:globalThis);

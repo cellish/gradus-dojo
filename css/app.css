@@ -261,6 +261,10 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .chordsym{font-family:"Noto Sans JP",sans-serif;font-weight:700;font-size:calc(13px*var(--tz,1));fill:var(--ink)}
 .distag.ct{fill:var(--muted)}
 .lg-nct{color:var(--dis)}
+.legend .lg-text{display:inline}   /* 凡例の span は inline-flex。文の中の「非」で列に割れないように */
+/* 別の版で判定(DESIGN 4.4): その版だけで出る指摘の印 */
+.onlyed{display:inline-block;margin-left:6px;padding:0 6px;border-radius:5px;font-size:11px;background:var(--surface);border:1px solid var(--hair);color:var(--muted)}
+.crossbox{margin-top:14px;padding-top:4px;border-top:1px dashed var(--hair)}
 .edrow{display:flex;align-items:center;gap:8px;margin-top:6px}
 .edrow .seg button{padding:4px 12px;min-height:28px}
 .edrow .lab{font-size:11px;letter-spacing:.08em;color:var(--muted)}

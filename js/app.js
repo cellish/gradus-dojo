@@ -130,7 +130,7 @@ const H=6,TOP=26,SMAX=45,SMIN=14,GAP=30;
 const y=s=>TOP+(SMAX-s)*H+(s<=27?GAP:0);
 function stepAt(yy){if(yy>y(28)+H+GAP/2)return Math.min(27,Math.round(SMAX-(yy-TOP-GAP)/H));return Math.max(28,Math.round(SMAX-(yy-TOP)/H));}
 const NOTE_BOTTOM=y(SMIN);
-const state={edition:'strict',task:null,cfTemp:null,view:'practice',sp:1,mode:'dorian',above:true,cp:{},rhythm:[],ties:[],sel:0,
+const state={edition:'strict',task:null,cross:false,cfTemp:null,view:'practice',sp:1,mode:'dorian',above:true,cp:{},rhythm:[],ties:[],sel:0,
   hints:false,fb:'live',ivMode:'raw',levels:{},zoom:1,checkedSig:null,compare:null,focus:[],hist:[],future:[],example:false,playing:false,playSlot:-1};
 const busy={cmp:false,gen:false,review:false,custom:false,fill:false};
 let review=null,stash=null,curS=[],curV=[],lastR=null,clefFit=null,drawer=null;
@@ -576,8 +576,9 @@ function where(cols){const a=curS[Math.min(...cols)],b=curS[Math.max(...cols)];
 let toastT=null,toastMsg='';
 // Clearing a message only empties the message line; the rest of the screen has not changed.
 function toast(m){toastMsg=m;clearTimeout(toastT);toastT=setTimeout(()=>{toastMsg='';document.querySelectorAll('.toast').forEach(el=>{el.textContent='';});},5500);render();}
-function issueList(list){
-  return '<div class="issues">'+list.map(it=>`<button class="issue" type="button" data-issue="${lastR.issues.indexOf(it)}"><span class="sev ${it.lv}">${it.lv==='err'?'誤り':'注意'}</span><span><span class="it-title">${it.t}</span><span class="it-where">${where(it.cols)}</span><span class="pts">−${ptsOf(it)}</span></span><span class="it-x">${it.x}</span></button>`).join('')+'</div>';
+// only: 「別の版で判定」のとき、その版だけで出る指摘に付ける印の文字(list と同じ並びの配列。無ければ印なし)
+function issueList(list,only){
+  return '<div class="issues">'+list.map((it,k)=>`<button class="issue" type="button" data-issue="${lastR.issues.indexOf(it)}"><span class="sev ${it.lv}">${it.lv==='err'?'誤り':'注意'}</span><span><span class="it-title">${it.t}</span>${only&&only[k]?`<span class="onlyed">${only[k]}</span>`:''}<span class="it-where">${where(it.cols)}</span><span class="pts">−${ptsOf(it)}</span></span><span class="it-x">${it.x}</span></button>`).join('')+'</div>';
 }
 function scoreOf(r){const e=r.issues.filter(x=>x.lv==='err').length,w=r.issues.length-e,g=tonal()?T.grade(r):G.grade(r,ctx());return {e,w,g};}
 const ptsOf=x=>tonal()?T.pointsOf(x):x.id==='run'?Math.max(1,x.cols.length-3):(G.POINTS[x.id]||1);
@@ -606,16 +607,40 @@ function drawPracticePanel(r){
   }
   h+=compareBox();
   if(state.fill)h=(state.fill.guided?guidedBox(r):fillBox(r))+h;
-  else h+=`<div class="btnrow"><button class="btn primary" type="button" id="saveBtn">この解答を保存</button></div>`;
+  else h+=`<div class="btnrow"><button class="btn primary" type="button" id="saveBtn">この解答を保存</button><button class="btn" type="button" id="crossBtn" aria-pressed="${state.cross}" title="もう一方の版の規則で、同じ解答を判定し直します">${state.cross?'別の版の判定を閉じる':`${tonal()?'厳格版':'調性版'}で判定し直す`}</button></div>`;
   h+=`<dl class="stats"><div><dt>拍頭での反行の割合</dt><dd>${st.moves?Math.round(st.contra/st.moves*100)+'%':'―'}</dd></div><div><dt>途中の拍頭の完全協和</dt><dd>${st.perf}回</dd></div><div><dt>${tonal()?'ソプラノ':'対旋律'}の音域</dt><dd>${st.span?st.span+'度':'―'}</dd></div><div><dt>跳躍(3度以上)</dt><dd>${st.leaps}回</dd></div></dl>`;
   if(judge){
     h+=`<h2>指摘<span>${r.issues.length}件 · クリックで該当箇所を再生</span></h2>`;
+    const cx=crossJudge(r);
     if(!r.issues.length)h+=!curV.some(Boolean)?`<div class="ok">${tonal()?'ソプラノ':'対旋律'}を書くと、ここに指摘が出ます。</div>`:r.complete?`<div class="ok"><b>よくできました。</b>${SPECIES[state.sp].name}の規則をすべて満たしています。保存して記録に残しておけます。</div>`:`<div class="ok">いまのところ規則違反はありません。</div>`;
-    else h+=issueList(r.issues);
+    else h+=issueList(r.issues,cx&&cx.mine.map(m=>m?'':'この版だけ'));
     if(g.global.length)h+='<div class="issues">'+g.global.map(x=>`<div class="issue gl"><span class="sev warn">全体</span><span><span class="it-title">${x.t}</span><span class="pts">−${x.pts}</span></span><span class="it-x">途中の拍頭は、3度・6度を中心にすると2声部が独立して聞こえます。</span></div>`).join('')+'</div>';
   }
+  if(judge&&state.cross)h+=crossBox(crossJudge(r));
   h+=`<p class="toast" role="status">${toastMsg}</p>`;
   $('#panel').innerHTML=h;
+}
+/* 別の版で判定し直す(DESIGN 4.4)。調性 → 厳格はバスを定旋律として厳格版の analyze、厳格 → 調性は和音と調の規則を除いて tonal-2v。
+ * 判定の基準(levels)は、もう一方の版に保存してあるもの。今の版の指摘と同じ規則 id・位置の指摘が無いものに「その版だけ」の印 */
+let crossCache=null;
+function crossJudge(r){
+  if(!state.cross||state.view!=='practice'||state.fill)return null;
+  if(crossCache&&crossCache.r===r)return crossCache;
+  const c=ctx();
+  const other=tonal()?T.crossStrict(c,curTask(),strictKeep&&Object.keys(strictKeep.levels).length?strictKeep.levels:undefined)
+    :T.crossTonal(c,Object.keys(tstore.prefs.levels||{}).length?tstore.prefs.levels:undefined);
+  crossCache={r,other,mine:T.matched(r.issues,other.issues),theirs:T.matched(other.issues,r.issues)};
+  return crossCache;
+}
+function crossBox(cx){
+  if(!cx)return '';
+  const o=cx.other,e=o.issues.filter(x=>x.lv==='err').length,w=o.issues.length-e,name=tonal()?'厳格版(フックス)':'調性版(tonal-2v)';
+  let h=`<div class="crossbox"><h2>${name}で判定すると<span>誤り ${e} · 注意 ${w}</span></h2>`;
+  h+=tonal()?`<p class="muted">バスを定旋律として、厳格版の規則で判定しました(旋法の代わりに調で書いた定旋律として扱います)。</p>`
+    :`<p class="muted">和音が無いので、和音と調を使う規則(${T.CHORD_RULES.map(id=>esc(T.NAMES[id])).join('・')})は判定していません。声部対と旋律の規則だけです。</p>`;
+  if(!o.issues.length)h+=`<div class="ok">${name}の規則では指摘がありません。</div>`;
+  else h+='<div class="issues">'+o.issues.map((it,k)=>`<button class="issue" type="button" data-xissue="${k}"><span class="sev ${it.lv}">${it.lv==='err'?'誤り':'注意'}</span><span><span class="it-title">${esc(it.t)}</span>${cx.theirs[k]?'':`<span class="onlyed">${tonal()?'厳格版だけ':'調性版だけ'}</span>`}<span class="it-where">${where(it.cols)}</span></span><span class="it-x">${esc(it.x)}</span></button>`).join('')+'</div>';
+  return h+'</div>';
 }
 function drawReviewPanel(r){
   if(!review){$('#panel').innerHTML=`<p class="muted">問題を作っています…</p><p class="toast" role="status">${toastMsg}</p>`;return;}
@@ -1320,12 +1345,15 @@ $('#panel').addEventListener('click',e=>{
   if(e.target.id==='fillHint'){hintFill();return;}
   if(e.target.id==='fillQuit'){quitFill();render();toast('穴埋めをやめて、元の解答に戻しました。');return;}
   if(e.target.id==='drReplay'){playSnippet();return;}
+  const xb=e.target.closest('[data-xissue]');
+  if(xb&&crossCache){const it=crossCache.other.issues[+xb.dataset.xissue];if(!it)return;state.focus=it.cols.slice();drawStaff(lastR);ensureAudio();playCols(it.cols);return;}
   const b=e.target.closest('[data-issue]');
   if(b&&lastR){const it=lastR.issues[+b.dataset.issue];if(!it)return;state.sel=curS[it.cols[0]].tiedFrom!=null?curS[it.cols[0]].tiedFrom:it.cols[0];render();state.focus=it.cols.slice();drawStaff(lastR);ensureAudio();playCols(it.cols);
     if(window.matchMedia('(max-width:920px)').matches)$('.staff-card').scrollIntoView({behavior:'smooth',block:'start'});return;}
   const rv=e.target.closest('[data-review]');if(rv){startReview(rv.dataset.review);return;}
   const id=e.target.id;
   if(id==='saveBtn')saveAnswer();
+  else if(id==='crossBtn'){state.cross=!state.cross;render();}
   else if(id==='checkBtn'){state.checkedSig=sig();render();}
   else if(id==='cmpPlay'&&state.compare)playAll(valsOf(curS,state.compare.cp));
   else if(id==='cmpMine')playAll();

@@ -107,4 +107,32 @@ t('音の役割の印は、コアの roleOf(RH と同じ)で和声音のとき�
       assert.equal(mine,k,`${s.task} 第${s.sp}類 ${i}: ${r.dis[i]}`);n++;});}
   assert(n>400,String(n));
 });
+t('別の版で判定: 調性 → 厳格は、楽譜データを通して GR の形に戻した解答の analyze と同じ(全解答例)',()=>{
+  for(const s of SOL){const x=T.taskById(s.task),c=ctxOf(x,s.sp,s.cp,s.rhythm,s.ties);
+    assert.deepEqual(T.crossStrict(c,x),G.analyze(c),`${s.task} 第${s.sp}類`);}
+  // 誤りのある解答も
+  const x=T.taskById('t-c-1'),c=ctxOf(x,1,line(x,1,'G4 C5 D5 C5'));
+  const r=T.crossStrict(c,x);assert.deepEqual(r,G.analyze(c));assert(r.issues.some(i=>i.id==='parallel'),ids(r).join());
+});
+t('別の版で判定: 厳格 → 調性は、和音と調を使う規則(CHORD_RULES)を出さず、声部対と旋律の規則だけ',()=>{
+  const core=T.RULESET.rules.filter(e=>!e.app).map(e=>e.rule);
+  assert.deepEqual(core.filter(id=>!T.CHORD_RULES.includes(id)).sort(),['augMel','contrary','crossing','hidden','leap','overlap','parallel','range','spacing','unison']);
+  for(const id of T.CHORD_RULES)assert(core.includes(id),id);
+  const cf=G.FUX_NOTES.dorian;
+  for(const above of [true,false])for(const sp of [1,2,3,4,5]){
+    const rh=sp===5?G.defaultRhythm(cf.length):[],S=G.buildSlots(sp,cf.length,rh,[]),cp={};
+    S.filter(G.editable).forEach((sl,k)=>{const b=cf[sl.m];cp[G.skey(sl)]={s:b.s+(above?1:-1)*[4,2,7,5][k%4],a:0};});
+    const c={sp,cf,above,slots:S,vals:G.valsOf(S,cp),rhythm:rh,ties:[]};
+    const r=T.crossTonal(c);for(const i of r.issues)assert(!T.CHORD_RULES.includes(i.id),`${i.id} 第${sp}類 ${above}`);
+    assert(r.dis.every(x=>x===null));
+  }
+  // 平行5度は厳格版でも調性版の規則でも出る
+  const S=G.buildSlots(1,cf.length,[],[]),cp={};S.forEach((sl,k)=>{cp[G.skey(sl)]={s:cf[sl.m].s+4,a:0};});
+  const c={sp:1,cf,above:true,slots:S,vals:G.valsOf(S,cp),rhythm:[],ties:[]};
+  assert(T.crossTonal(c).issues.some(i=>i.id==='parallel'));
+});
+t('別の版で判定: その版だけで出る指摘の印(同じ規則 id で位置が重なれば同じ指摘)',()=>{
+  const a=[{id:'parallel',cols:[2,3]},{id:'third',cols:[4]},{id:'repeat',cols:[5,6]}],b=[{id:'parallel',cols:[3,4]},{id:'repeat',cols:[7,8]}];
+  assert.deepEqual(T.matched(a,b),[true,false,false]);
+});
 console.log(`${pass} tests passed`);
