@@ -22,6 +22,7 @@
 
 ```
 node test/engine.test.js        # 計算部のテスト(約35秒。判定の記録 test/baseline/ との照合を含む)
+node test/tonal.test.js         # 調性版(js/tonal.js)のテスト
 python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)配信し、ブラウザで確かめる
 ```
 
@@ -34,11 +35,12 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 ## ファイル構成
 
 スクリプトは `<script src>` で順に読み込む普通のスクリプトで、モジュール(import/export)ではない。
-`index.html` の読み込み順が依存関係: `vendor/vexflow-bravura.js` → 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → `js/engine.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/app.js`。
+`index.html` の読み込み順が依存関係: `vendor/vexflow-bravura.js` → 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → `js/engine.js` → `js/tonal.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/app.js`。
 
 | ファイル | 中身 |
 |---|---|
 | `js/engine.js` | **純粋な計算部**。音程 `interval`・`vInfo`、判定 `analyze`、楽譜データとの変換 `toScore`・`fromScore`、採点 `grade`、判定の基準 `RULE_LV`・`PRESETS`、解答探索 `solve`/`solveFor`、定旋律の規則 `cfIssues`・生成 `genCF`・入力 `parseCF`、復習問題 `makeQuestion`、データ(`FUX`・`MODES`・`SPECIES`・`PATTERNS`・`RULES`・`INJECT`・`POINTS`)。`globalThis.GE` に公開し、Node では `module.exports`。 |
+| `js/tonal.js` | **調性版の純粋な計算部**(段階7a)。課題集 `TASKS`(`docs/DESIGN.md` 4.2)、課題 ⇔ 楽譜データ(`toScore`・`taskFromScore`。声部 `S`・`B`、調・和音つき)。`globalThis.GT`、Node では `module.exports`。 |
 | `js/drills.js` | ドリルの出題(純粋)。`GD.make(id)`、`DRILLS`。判定は engine をそのまま使い、規則を二重に書かない。 |
 | `js/lessons.js` | 「学ぶ」タブの教材(純粋)。`GL.LESSONS`(解説・模範例・悪い例・誘導付き課題)、`build`(譜例を組み立てる)。模範例の出典と書き起こしは `docs/FUX-EXAMPLES.md`。 |
 | `js/worker.js` | `engine.js`・`drills.js` を読み込み、重い計算(solve・genCF・question・cfSolvable・drill)を別スレッドで行う。 |
@@ -49,6 +51,7 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 | `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
 | `THIRD_PARTY_NOTICES.md` | 同梱・利用している他者の著作物。ライブラリやフォントを足したらここにも書く。 |
 | `test/engine.test.js` | 計算部のテスト。`node test/engine.test.js`。 |
+| `test/tonal.test.js` | 調性版のテスト。`node test/tonal.test.js`。 |
 | `docs/legacy/gradus-v5.html` | 分割前の1ファイル版(v5)。参照用。編集しない。 |
 | `STATUS.md`・`PLAN.md` | 現状のスナップショット / 未完了の作業と未決の全件。 |
 | `docs/` | `DESIGN.md`(設計の決定)、`FUX-EXAMPLES.md`(模範例の書き起こし)、`INVENTORY.md`(部品の棚卸し)。アプリからはリンクしない。 |

@@ -21,6 +21,7 @@ const SHELL = [
   './vendor/dojo-shared/core/data/rulesets/strict-2v.js',
   './vendor/dojo-shared/core/data/rulesets/tonal-2v.js',
   './js/engine.js',
+  './js/tonal.js',
   './js/drills.js',
   './js/lessons.js',
   './js/score.js',
