@@ -72,7 +72,76 @@ function taskFromScore(sc){
     bass:B.events.map(e=>GE.noteStr({s:e.pitches[0].step,a:e.pitches[0].alter})).join(' ')};
 }
 
-const GT={TASKS,taskById,bassOf,chordNames,chordsOf,label,toScore,taskFromScore,RULESET};
+/* ================= 調と音の綴り ================= */
+const keyOf=t=>DC.parseKey(t.key);
+// 音名(s の文字)の、調号の臨時記号。入力の既定(ト長調で F を押すと F♯)に使う
+const keyAlter=(t,s)=>DC.keySignature(keyOf(t)).alters[((s%7)+7)%7];
+// 候補として出す臨時記号: 調号の音と、短調では旋律的短音階で上げた6度・7度(D37)
+function alterChoices(t,s){
+  const k=keyOf(t),l=((s%7)+7)%7,out=[keyAlter(t,s)];
+  if(k.mode==='minor'){const m=DC.scaleOf(k,'melodic').find(x=>x.letter===l);if(m&&!out.includes(m.alter))out.push(m.alter);}
+  return out;
+}
+
+/* ================= 判定(tonal-2v)と採点 =================
+ * 判定の入力は engine.js の analyze と同じ ctx {sp, cf(= バス), above(= true), slots, vals, rhythm, ties, levels?}。
+ * - 声部対・和音の文脈の規則(ruleset tonal-2v の app でない規則): 解答を楽譜データにし、コアの columns(調・和音・拍頭つき)と judge で判定する。
+ *   楽譜データの列はスロットと1対1(どのスロットにも Event があり、バスの全音符は小節の頭のスロットと同じ位置)。
+ * - 旋律の規則(ruleset の app: true。repeat・sixth・comp など): D38 で「厳格版と同じ段階・点数」なので、厳格版の analyze を
+ *   バスを定旋律として走らせ、その指摘のうち app の規則だけを採る(規則を二重に書かない)。
+ * 返り値は analyze と同じ形 {issues, iv, mo, dis, missing, complete, la, stats}。dis は音の役割の印(roles)。 */
+const APP=new Set(RULESET.rules.filter(e=>e.app).map(e=>e.rule));
+const NAMES={},RULE_LV={},POINTS={};
+RULESET.rules.forEach(e=>{NAMES[e.rule]=e.name.ja;RULE_LV[e.rule]=e.level==='error'?'err':'warn';POINTS[e.rule]=e.points;});
+const fromCore=x=>({id:x.rule,lv:x.level==='error'?'err':'warn',cols:[...new Set(x.refs.map(r=>r.col))].sort((a,b)=>a-b),t:NAMES[x.rule],x:x.msg});
+const core=n=>({step:n.s,alter:n.a});
+function viewOf(c,t){
+  const S=c.slots,V=c.vals,cp={};
+  S.forEach((s,i)=>{if(GE.editable(s)&&V[i])cp[GE.skey(s)]=V[i];});
+  const view=DC.columns(toScore(t,{sp:c.sp,cp,rhythm:c.rhythm,ties:c.ties}),{species:c.sp});
+  if(view.columns.length!==S.length)throw new Error(`tonal: 列 ${view.columns.length} とスロット ${S.length} の数が合わない`);
+  return view;
+}
+// 和音の中の音の役割: 構成音は度数(R・3・5・7)、非和声音は形(経・刺・カ・二)、拍頭の掛留は「掛」、形の合わない非和声音は「非」、
+// 前後が未入力で形が決まらないものは「?」(engine.js の dis と同じく「保」と表示する)。
+// 形がその類で許されるか(D35)はコアの nct が決めるので、nct・chordTone の指摘がある音は形にかかわらず「非」にする(表を二重に持たない)
+const FORM_MARK={passing:'経',neighbor:'刺',cambiata:'カ',doubleNeighbor:'二'};
+function roles(c,view,found){
+  const S=c.slots,V=c.vals,out=new Array(S.length).fill(null),bad=new Set();
+  found.forEach(x=>{if(x.rule==='nct'||x.rule==='chordTone')x.refs.forEach(r=>bad.add(r.col));});
+  const P=[];S.forEach((s,i)=>{if(GE.editable(s)&&!(s.optRest&&!V[i]))P.push(i);});
+  const at=k=>k<0||k>=P.length?undefined:(V[P[k]]?core(V[P[k]]):null);
+  S.forEach((s,i)=>{
+    const v=V[i],ch=view.columns[i].chord;if(!v||!ch||s.rest)return;
+    const p=core(v),same=x=>x&&x.letter===((p.step%7)+7)%7&&x.alter===p.alter;
+    if(same(ch.root))out[i]='R';else if(same(ch.third))out[i]='3';else if(same(ch.fifth))out[i]='5';else if(same(ch.seventh))out[i]='7';
+    else if(ch.tones.some(same))out[i]='○';
+    else if(s.tiedFrom!=null)out[i]=s.b===0?'掛':'非';
+    else if(s.b===0||bad.has(i))out[i]='非';
+    else{const k=P.indexOf(i),f=DC.nctForm(at(k-2),at(k-1),p,at(k+1),at(k+2));
+      out[i]=f.forms.length?FORM_MARK[f.forms[0]]:f.pending?'?':'非';}
+  });
+  return out;
+}
+function analyze(c,t){
+  const base=GE.analyze(Object.assign({},c,{levels:undefined}));
+  const view=viewOf(c,t),found=DC.judge(view,RULESET);
+  let issues=base.issues.filter(x=>APP.has(x.id)).concat(found.map(fromCore));
+  const lvs=c.levels;
+  if(lvs)issues=issues.filter(x=>lvs[x.id]!=='off').map(x=>lvs[x.id]?Object.assign({},x,{lv:lvs[x.id]}):x);
+  issues.sort((a,b)=>(a.lv===b.lv?0:a.lv==='err'?-1:1)||a.cols[0]-b.cols[0]);
+  return {issues,iv:base.iv,mo:base.mo,dis:roles(c,view,found),missing:base.missing,complete:base.complete,la:base.la,stats:base.stats};
+}
+// 採点: 点数は ruleset tonal-2v(D38)。3度・6度の連続は厳格版と同じく累進。全体の減点(完全協和の使いすぎ)は厳格版だけのもの
+const pointsOf=x=>x.id==='run'?Math.max(1,x.cols.length-3):(POINTS[x.id]||1);
+function grade(r){
+  const items=r.issues.map(x=>({id:x.id,t:x.t,pts:pointsOf(x),cols:x.cols}));
+  const total=items.reduce((a,x)=>a+x.pts,0);
+  return {total,items,global:[],pass:r.complete&&!r.issues.some(x=>x.lv==='err'),complete:r.complete};
+}
+
+const GT={TASKS,taskById,bassOf,chordNames,chordsOf,label,toScore,taskFromScore,RULESET,
+  keyAlter,alterChoices,APP,NAMES,RULE_LV,POINTS,analyze,grade,pointsOf,viewOf};
 root.GT=GT;
 if(typeof module!=='undefined'&&module.exports)module.exports=GT;
 })(typeof self!=='undefined'?self:globalThis);

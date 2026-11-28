@@ -40,7 +40,7 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 | ファイル | 中身 |
 |---|---|
 | `js/engine.js` | **純粋な計算部**。音程 `interval`・`vInfo`、判定 `analyze`、楽譜データとの変換 `toScore`・`fromScore`、採点 `grade`、判定の基準 `RULE_LV`・`PRESETS`、解答探索 `solve`/`solveFor`、定旋律の規則 `cfIssues`・生成 `genCF`・入力 `parseCF`、復習問題 `makeQuestion`、データ(`FUX`・`MODES`・`SPECIES`・`PATTERNS`・`RULES`・`INJECT`・`POINTS`)。`globalThis.GE` に公開し、Node では `module.exports`。 |
-| `js/tonal.js` | **調性版の純粋な計算部**(段階7a)。課題集 `TASKS`(`docs/DESIGN.md` 4.2)、課題 ⇔ 楽譜データ(`toScore`・`taskFromScore`。声部 `S`・`B`、調・和音つき)。`globalThis.GT`、Node では `module.exports`。 |
+| `js/tonal.js` | **調性版の純粋な計算部**(段階7a)。課題集 `TASKS`(`docs/DESIGN.md` 4.2)、課題 ⇔ 楽譜データ(`toScore`・`taskFromScore`。声部 `S`・`B`、調・和音つき)、判定 `analyze(ctx, task)`(声部対・和音の規則はコアの `judge` と ruleset `tonal-2v`、旋律の規則(ruleset の `app`)は厳格版の `analyze` の指摘をそのまま使う)と採点 `grade`(点数は `tonal-2v`)、音の役割の印(`dis`: R・3・5・7 / 経・刺・カ・二・掛・非)。`globalThis.GT`、Node では `module.exports`。 |
 | `js/drills.js` | ドリルの出題(純粋)。`GD.make(id)`、`DRILLS`。判定は engine をそのまま使い、規則を二重に書かない。 |
 | `js/lessons.js` | 「学ぶ」タブの教材(純粋)。`GL.LESSONS`(解説・模範例・悪い例・誘導付き課題)、`build`(譜例を組み立てる)。模範例の出典と書き起こしは `docs/FUX-EXAMPLES.md`。 |
 | `js/worker.js` | `engine.js`・`drills.js` を読み込み、重い計算(solve・genCF・question・cfSolvable・drill)を別スレッドで行う。 |
@@ -51,7 +51,7 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 | `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
 | `THIRD_PARTY_NOTICES.md` | 同梱・利用している他者の著作物。ライブラリやフォントを足したらここにも書く。 |
 | `test/engine.test.js` | 計算部のテスト。`node test/engine.test.js`。 |
-| `test/tonal.test.js` | 調性版のテスト。`node test/tonal.test.js`。 |
+| `test/tonal.test.js` | 調性版のテスト。`node test/tonal.test.js`。`test/tonal-solutions.json`(課題 × 第1〜5類の「誤り」なしの解答例。`node tools/tonal-solve.js > test/tonal-solutions.json` で作る。約3分)を判定し直す。 |
 | `docs/legacy/gradus-v5.html` | 分割前の1ファイル版(v5)。参照用。編集しない。 |
 | `STATUS.md`・`PLAN.md` | 現状のスナップショット / 未完了の作業と未決の全件。 |
 | `docs/` | `DESIGN.md`(設計の決定)、`FUX-EXAMPLES.md`(模範例の書き起こし)、`INVENTORY.md`(部品の棚卸し)。アプリからはリンクしない。 |
