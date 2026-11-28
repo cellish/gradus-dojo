@@ -623,15 +623,14 @@ function drawPracticePanel(r){
 }
 /* MusicXML の書き出し・読み込み(DESIGN 4.5)。課題の役割・版・類は MusicXML に入れず(D09)、課題の情報の JSON(.gradus.json)を一緒に出す。
  * ファイルの保存が使えない所(Claude上のページ)のために、テキストも表示してコピーできるようにする(CLAUDE.md 9) */
-const mx={mode:null,xml:'',info:'',msg:'',choice:null,inXml:'',inInfo:''};
+const mx={mode:null,xml:'',info:'',base:'',msg:'',choice:null,inXml:'',inInfo:''};
 function download(name,text,type){try{const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);return true;}catch(e){return false;}}
 function mxExport(){
   const ent=cfEntry(state.mode),ex=X.exportAnswer({ed:state.edition,sp:state.sp,cp:state.cp,rhythm:state.rhythm,ties:state.ties,task:tonal()?curTask().id:undefined,
     cf:cf(),above:state.above,title:tonal()?undefined:`${ent?ent.short:'定旋律'} · ${SPECIES[state.sp].name}`});
   const base=`gradus-${tonal()?curTask().id:state.mode}-sp${state.sp}`;
-  download(base+'.musicxml',ex.xml,'application/vnd.recordare.musicxml+xml');download(base+'.gradus.json',JSON.stringify(ex.info,null,1),'application/json');
-  mx.mode='export';mx.xml=ex.xml;mx.info=JSON.stringify(ex.info,null,1);mx.choice=null;
-  mx.msg=(ex.unentered?`未入力の ${ex.unentered} 音は休符として書きました(このアプリで読み込むと未入力に戻ります)。`:'')+'ファイルの保存が始まらない場合(Claude上のページなど)は、下のテキストをコピーして、名前の終わりを .musicxml と .gradus.json にして保存してください。';
+  mx.mode='export';mx.base=base;mx.xml=ex.xml;mx.info=JSON.stringify(ex.info,null,1);mx.choice=null;
+  mx.msg=(ex.unentered?`未入力の ${ex.unentered} 音は休符として書きました(このアプリで読み込むと未入力に戻ります)。`:'')+'「ファイルに保存」で1つずつ保存します。MusicXML と課題の情報(.gradus.json)の両方を保存すると、読み込み直すときに類を聞かれません。保存が始まらない場合(Claude上のページなど)は、テキストをコピーして、名前の終わりを .musicxml と .gradus.json にして保存してください。';
   render();
 }
 function mxImport(sp){
@@ -664,8 +663,8 @@ function applyImport(res){
 function mxBox(){
   if(!mx.mode)return '';
   let h=`<div class="mxbox"><h2>MusicXML<span>MuseScore などの楽譜ソフトとの受け渡し</span></h2><div class="btnrow"><button class="btn${mx.mode==='export'?' primary':''}" type="button" id="mxExp">書き出す</button><button class="btn${mx.mode==='import'?' primary':''}" type="button" id="mxImp">読み込む…</button></div>`;
-  if(mx.mode==='export')h+=`<p class="muted">${mx.msg}</p><label class="mini" for="mxXml">MusicXML(.musicxml)</label><textarea id="mxXml" readonly>${esc(mx.xml)}</textarea><div class="btnrow"><button class="btn" type="button" data-mxcopy="mxXml">コピー</button></div>
-    <label class="mini" for="mxInfo">課題の情報(.gradus.json。版・類・課題。MusicXML と一緒に渡すと、読み込むときに類を聞かれません)</label><textarea id="mxInfo" readonly>${esc(mx.info)}</textarea><div class="btnrow"><button class="btn" type="button" data-mxcopy="mxInfo">コピー</button></div>`;
+  if(mx.mode==='export')h+=`<p class="muted">${mx.msg}</p><label class="mini" for="mxXml">MusicXML(.musicxml)</label><textarea id="mxXml" readonly>${esc(mx.xml)}</textarea><div class="btnrow"><button class="btn" type="button" data-mxsave="xml">ファイルに保存</button><button class="btn" type="button" data-mxcopy="mxXml">コピー</button></div>
+    <label class="mini" for="mxInfo">課題の情報(.gradus.json。版・類・課題。MusicXML と一緒に渡すと、読み込むときに類を聞かれません)</label><textarea id="mxInfo" readonly>${esc(mx.info)}</textarea><div class="btnrow"><button class="btn" type="button" data-mxsave="info">ファイルに保存</button><button class="btn" type="button" data-mxcopy="mxInfo">コピー</button></div>`;
   if(mx.mode==='import'){
     h+=`<p class="muted">MusicXML(.musicxml)と、あれば課題の情報(.gradus.json)を選ぶか、テキストを貼り付けてください。和音(コード名)のある楽譜は調性版、無い楽譜は厳格版として開きます。今の書きかけは下書きとして残ります。</p>
     <input type="file" id="mxFile" multiple accept=".musicxml,.xml,.json,application/json,application/vnd.recordare.musicxml+xml">
@@ -1417,6 +1416,7 @@ $('#panel').addEventListener('click',e=>{
   else if(id==='mxImp'){mx.mode='import';mx.msg='';mx.choice=null;render();}
   else if(id==='mxGo'){mx.inXml=$('#mxInXml').value;mx.inInfo=$('#mxInInfo').value;if(!mx.inXml.trim()){mx.msg='読み込む MusicXML がありません。';render();return;}mxImport();}
   else if(e.target.dataset.mxsp){mxImport(+e.target.dataset.mxsp);}
+  else if(e.target.dataset.mxsave){const x=e.target.dataset.mxsave==='xml';if(!download(x?mx.base+'.musicxml':mx.base+'.gradus.json',x?mx.xml:mx.info,x?'application/vnd.recordare.musicxml+xml':'application/json'))toast('保存できませんでした。テキストをコピーしてください。');}
   else if(e.target.dataset.mxcopy){const ta=$('#'+e.target.dataset.mxcopy);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(()=>toast('コピーしました。'),()=>{ta.select();});else ta.select();}
   else if(id==='checkBtn'){state.checkedSig=sig();render();}
   else if(id==='cmpPlay'&&state.compare)playAll(valsOf(curS,state.compare.cp));
