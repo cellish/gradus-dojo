@@ -1,6 +1,6 @@
 // Gradus 対位法ドリル — service worker
 // アプリを更新したら CACHE の番号を上げてください。古いキャッシュは自動で削除されます。
-const CACHE = 'gradus-v23';
+const CACHE = 'gradus-v24';
 const FONT_CACHE = 'gradus-fonts';
 const SHELL = [
   './',
@@ -65,10 +65,12 @@ self.addEventListener('fetch', (e) => {
 
   if (url.origin !== location.origin) return;
 
-  // ページ本体: ネットワーク優先(更新をすぐ反映)、オフライン時はキャッシュ
+  // ページ本体: ネットワーク優先(更新をすぐ反映)、オフライン時はキャッシュ。
+  // cache: 'no-cache' でブラウザの HTTP キャッシュを必ず再検証させる(ネットワーク優先でも、HTTP キャッシュの古いものが返ることがあるため)。
+  // navigate の Request には init を付けられない形があるので、URL から取り直す(同じサイトの静的なファイルなので、ほかのヘッダーは要らない)
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res; })
         .catch(() => caches.match('./index.html'))
     );
@@ -77,8 +79,10 @@ self.addEventListener('fetch', (e) => {
 
   // それ以外(JS・CSS・アイコンなど)もネットワーク優先にし、取れたものでキャッシュを更新する。
   // キャッシュ優先だと、CACHE の番号を上げ忘れたとき、新しい index.html と古い JS が組み合わさって動いてしまう。
+  // JS・CSS(Worker と importScripts を含む)は cache: 'no-cache' で HTTP キャッシュを再検証させる(古い JS が返らないように)
+  const revalidate = ['script', 'style', 'worker'].includes(req.destination);
   e.respondWith(
-    fetch(req)
+    fetch(req, revalidate ? { cache: 'no-cache' } : undefined)
       .then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; })
       .catch(() => caches.match(req))
   );
