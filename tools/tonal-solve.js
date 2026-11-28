@@ -29,8 +29,14 @@ function solveOnce(t,sp,rhythm,ties,limitMs){
   }
   rec(0);return best?{cp:best,warns:bestW}:null;
 }
-const out={about:'node tools/tonal-solve.js で作った、調性版の課題集の解答例(課題 × 第1〜5類)。誤りが0であることを test/tonal.test.js が確かめる。音楽的に良い解答の見本ではない',solutions:[]};
-for(const t of T.TASKS)for(const sp of [1,2,3,4,5]){
+const out={about:'node tools/tonal-solve.js で作った、調性版の課題の解答例(代表の10題 × 第1〜5類と、ほかの組み合わせの第1・4類)。誤りが0であることを test/tonal.test.js が確かめる。音楽的に良い解答の見本ではない',solutions:[]};
+// 代表の10題 × 第1〜5類と、ほかの組み合わせ(進行 × 長短ごとに主音を3つ、第1類と第4類)
+const jobs=[];
+for(const t of T.TASKS)for(const sp of [1,2,3,4,5])jobs.push([t,sp]);
+for(const p of T.PROGS)for(const mode of ['major','minor'])for(const pc of [2,6,10]){
+  const t=T.makeTask(p.id,T.keyName(pc,mode));if(!t||T.TASKS.includes(t))continue;
+  for(const sp of [1,4])jobs.push([t,sp]);}
+for(const [t,sp] of jobs){
   const n=T.bassOf(t).length,rhythm=sp===5?G.defaultRhythm(n):[],ties=[];
   let best=null;
   for(let k=0;k<6&&!(best&&best.warns===0);k++){const r=solveOnce(t,sp,rhythm,ties,1500);if(r&&(!best||r.warns<best.warns))best=r;}

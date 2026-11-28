@@ -81,4 +81,10 @@ t('読めないもの: 壊れた課題の情報・別の課題・声部の数・
   assert.throws(()=>X.importAnswer('<a/>',null),/MusicXML/);
   assert.throws(()=>X.importAnswer(ex.xml.replace(/<harmony>[\s\S]*?<\/harmony>/,''),null),/課題集/);
 });
+t('調性版: 今までの課題 id(t-c-1 など)の課題の情報も読める(新しい id に読み替える)',()=>{
+  const x=T.taskById('t-c-3'),s=SOL.find(y=>y.task===x.id&&y.sp===1),cp=cpOf(s.cp);
+  const ex=X.exportAnswer({ed:'tonal',sp:1,cp,rhythm:[],ties:[],task:x.id});
+  const r=X.importAnswer(ex.xml,JSON.stringify(Object.assign({},ex.info,{taskId:'t-c-3'})));
+  assert.equal(r.task,'p5:C');same(r.data,{sp:1,cp,cf:T.bassOf(x),above:true},'legacy');
+});
 console.log(`${pass} tests passed`);

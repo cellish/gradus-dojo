@@ -18,22 +18,107 @@ const DC=isNode?(()=>{
 if(!GE||!DC||!DC.nctForm||!DC.chordSpelling||!DC.parseKey)throw new Error('tonal.js は engine.js と書法コア(key.js・chord.js・data/chord-qualities.js・rules/harmonic.js・data/rulesets/tonal-2v.js)の後に読み込む');
 const RULESET=DC.loadRuleset('tonal-2v');
 
-/* ================= 課題集(DESIGN 4.2) =================
- * 1小節に1和音。バスを与えてソプラノを書く(D33)。バスは和音のバス音(スラッシュの音、無ければ根音。D34)で、
- * 音域は tonal-2v の range(B: E2〜D4)の中。調は長調7つ・短調3つ。 */
-const TASKS=[
-  {id:'t-c-1',key:'C',keyJa:'ハ長調',title:'I–IV–V–I',chords:'C | F | G | C',bass:'C3 F2 G2 C3',aim:'基本の終止'},
-  {id:'t-g-1',key:'G',keyJa:'ト長調',title:'I–IV–V–I',chords:'G | C | D | G',bass:'G2 C3 D3 G2',aim:'同じ型を別の調で'},
-  {id:'t-f-1',key:'F',keyJa:'ヘ長調',title:'I–IV–V7–I',chords:'F | Bb | C7 | F',bass:'F2 Bb2 C3 F2',aim:'属七の第7音の解決'},
-  {id:'t-d-1',key:'D',keyJa:'ニ長調',title:'I–vi–IV–V–I',chords:'D | Bm | G | A | D',bass:'D3 B2 G2 A2 D3',aim:'I–vi–IV–V–I'},
-  {id:'t-c-2',key:'C',keyJa:'ハ長調',title:'I–vi–ii–V7–I',chords:'C | Am | Dm | G7 | C',bass:'C3 A2 D3 G2 C3',aim:'ii–V–I'},
-  {id:'t-c-3',key:'C',keyJa:'ハ長調',title:'I–V6–vi–IV–V–I',chords:'C | G/B | Am | F | G | C',bass:'C3 B2 A2 F2 G2 C3',aim:'第1転回形のバス(順次の下行)'},
-  {id:'t-g-2',key:'G',keyJa:'ト長調',title:'I–V6–vi–IV–V7–I',chords:'G | D/F# | Em | C | D7 | G',bass:'G3 F#3 E3 C3 D3 G2',aim:'第1転回形のバスと属七'},
-  {id:'t-a-1',key:'Am',keyJa:'イ短調',title:'i–iv–V–i',chords:'Am | Dm | E | Am',bass:'A2 D3 E3 A2',aim:'短調の導音'},
-  {id:'t-d-2',key:'Dm',keyJa:'ニ短調',title:'i–iv–V7–i',chords:'Dm | Gm | A7 | Dm',bass:'D3 G2 A2 D3',aim:'短調の属七'},
-  {id:'t-a-2',key:'Am',keyJa:'イ短調',title:'5度圏の連鎖',chords:'Am | Dm | G | C | F | Dm | E | Am',bass:'A2 D3 G2 C3 F3 D3 E3 A2',aim:'5度圏の連鎖(長めの課題)'}
-].map(t=>Object.assign({ed:'tonal-2v',meter:[4,4],given:'bass',source:{kind:'original'}},t));
-const taskById=id=>TASKS.find(t=>t.id===id)||null;
+/* ================= 課題集(DESIGN 4.2。2026-11-29 から「進行 × 主音 × 長短」) =================
+ * 課題 = 進行 + 調。1小節に1和音。バスを与えてソプラノを書く(D33)。バスは和音のバス音(スラッシュの音、無ければ根音。D34)。
+ * 進行は今までの課題集の7つ。進行ごとに長調形・短調形を持ち、不自然な形しか無いもの(短調の ii° の根音位置、長調の vii° の根音位置)は
+ * その長短では使わない(null。利用者の決定 2026-11-29)。短調の V・V7 は導音を上げた形(和音の名前の長短で決まる)。
+ * 度数の書き方: 大文字 = 長三和音、小文字 = 短三和音、° = 減三和音、7 = 属七(V7 だけ)、末尾の 6 = 第1転回形。
+ * 和音の根音は調の自然な音階(短調は自然短音階)の音。 */
+const PROGS=[
+  {id:'p1',major:'I IV V I',minor:'i iv V i',aim:'基本の終止'},
+  {id:'p2',major:'I IV V7 I',minor:'i iv V7 i',aim:'属七の第7音の解決'},
+  {id:'p3',major:'I vi IV V I',minor:'i VI iv V i',aim:'6度の和音をはさむ終止'},
+  {id:'p4',major:'I vi ii V7 I',minor:null,aim:'ii–V–I'},
+  {id:'p5',major:'I V6 vi IV V I',minor:'i V6 VI iv V i',aim:'第1転回形のバス(順次の下行)'},
+  {id:'p6',major:'I V6 vi IV V7 I',minor:'i V6 VI iv V7 i',aim:'第1転回形のバスと属七'},
+  {id:'p7',major:null,minor:'i iv VII III VI iv V i',name:'5度圏の連鎖',aim:'5度圏の連鎖(長めの課題)'}
+];
+const progById=id=>PROGS.find(p=>p.id===id)||null;
+const progTitle=(p,mode)=>p.name||p[mode].split(' ').join('–');
+// 進行の選択肢の名前(長調形 / 短調形)
+const progLabel=p=>p.name||[p.major,p.minor].filter(Boolean).map(x=>x.split(' ').join('–')).join(' / ');
+const ROMAN=['i','ii','iii','iv','v','vi','vii'];
+const LET='CDEFGAB',NAT=[0,2,4,5,7,9,11];
+const pcName=x=>LET[x.letter]+(x.alter>0?'#'.repeat(x.alter):'b'.repeat(-x.alter));
+// 主音の12の音高クラス(0 = C)と、選択肢の名前
+const ROOTS=['C','C♯/D♭','D','E♭/D♯','E','F','F♯/G♭','G','A♭/G♯','A','B♭/A♯','B'];
+function chordOf(tok,key){
+  const m=tok.match(/^([ivIV]+)(°)?(7)?(6)?$/);if(!m)throw new Error(`度数が読めない: ${tok}`);
+  const deg=ROMAN.indexOf(m[1].toLowerCase());if(deg<0)throw new Error(`度数が読めない: ${tok}`);
+  const root=DC.scaleOf(key,'natural')[deg];
+  const q=m[3]?'7':m[2]?'dim':m[1]===m[1].toUpperCase()?'':'m';
+  let name=pcName(root)+q;
+  if(m[4]){const sp=DC.chordSpelling(DC.parseChord(name));name+='/'+pcName(sp.third);}
+  return name;
+}
+// その調で書く音(長調の音階、短調は旋律的短音階の上げた6度・7度も)と和音の音が、どれも ♯・♭ 1つまでか
+const singleAcc=x=>x.alter>=-1&&x.alter<=1;
+function keyOk(key,names){
+  if(!DC.scaleOf(key,'natural').every(singleAcc))return false;
+  if(key.mode==='minor'&&!DC.scaleOf(key,'melodic').every(singleAcc))return false;
+  return names.every(n=>{const sp=DC.chordSpelling(DC.parseChord(n));return sp.tones.every(singleAcc)&&(!sp.bass||singleAcc(sp.bass));});
+}
+// 主音の音高クラスと長短 → 調の文字列(C・F#・Db・C#m・Bbm など)。綴りは調号の少ない方(同じなら ♯ の方)。
+// 重嬰・重変が要る綴りは使わない(G♯短調 → A♭短調。このアプリの音は ♯・♭ 1つまで)
+function keyName(pc,mode){
+  const cands=[];
+  for(let l=0;l<7;l++)for(const a of [-1,0,1])if((((NAT[l]+a)%12)+12)%12===pc){
+    const str=pcName({letter:l,alter:a})+(mode==='minor'?'m':''),key=DC.parseKey(str);
+    if(!DC.scaleOf(key,'natural').every(singleAcc)||(mode==='minor'&&!DC.scaleOf(key,'melodic').every(singleAcc)))continue;   // 和音の名前を作る前に
+    const all=PROGS.filter(p=>p[mode]).flatMap(p=>p[mode].split(' ').map(t=>chordOf(t,key)));
+    if(keyOk(key,all))cands.push({str,f:DC.keySignature(key).fifths});}
+  cands.sort((x,y)=>Math.abs(x.f)-Math.abs(y.f)||y.f-x.f);
+  return cands.length?cands[0].str:null;
+}
+// バス: 和音のバス音を音域 E2〜D4(tonal-2v の range の B)の中に置く。跳躍(度数)の合計が小さく、低めの音域になる並びを選ぶ
+const BASS_LO=GE.N('E2').s,BASS_HI=GE.N('D4').s;
+function placeBass(pcs){
+  const lo=GE.midi(GE.N('E2')),hi=GE.midi(GE.N('D4'));   // 臨時記号で外へ出る音(E♭2 など)も除く
+  const cand=pcs.map(x=>{const r=[];for(let s=BASS_LO-1;s<=BASS_HI+1;s++){const n={s,a:x.alter};if(s%7===x.letter&&GE.midi(n)>=lo&&GE.midi(n)<=hi)r.push(n);}return r;});
+  // 動的計画法: cost = 跳躍の度数の合計 + 6度以上の跳躍に1 + D3 より上の音に少し
+  let prev=cand[0].map(n=>({cost:0.3*Math.max(0,n.s-GE.N('D3').s),path:[n]}));
+  for(let k=1;k<cand.length;k++)prev=cand[k].map(n=>{let best=null;
+    for(const p of prev){const d=Math.abs(n.s-p.path[p.path.length-1].s),c=p.cost+d+(d>=5?1:0)+0.3*Math.max(0,n.s-GE.N('D3').s);
+      if(!best||c<best.cost)best={cost:c,path:p.path.concat([n])};}
+    return best;});
+  prev.sort((x,y)=>x.cost-y.cost);
+  return prev[0].path;
+}
+const cache={};
+// 進行 id と調の文字列 → 課題。その長短に進行の形が無い、または調が使えなければ null
+function makeTask(progId,keyStr){
+  const id=progId+':'+keyStr;if(id in cache)return cache[id];
+  const p=progById(progId);let key=null;try{key=DC.parseKey(keyStr);}catch(e){}
+  const mode=key&&key.mode,toks=p&&key&&p[mode];
+  if(!toks||keyName(DC.pitchClassNumber(key.tonic),mode)!==keyStr)return (cache[id]=null);
+  const names=toks.split(' ').map(t=>chordOf(t,key));
+  const bass=placeBass(names.map(n=>{const sp=DC.chordSpelling(DC.parseChord(n));return sp.bass||sp.root;}));
+  return (cache[id]={id,ed:'tonal-2v',meter:[4,4],given:'bass',source:{kind:'original'},prog:p.id,mode,key:keyStr,
+    keyJa:DC.formatKey(key,{style:'ja'}),title:progTitle(p,mode),aim:p.aim,chords:names.join(' | '),bass:bass.map(GE.noteStr).join(' ')});
+}
+// 今までの課題 id(固定の10題。2026-11-28 まで)→ 新しい id。下書き・記録・書き出した課題の情報の読み替えに使う
+const LEGACY={'t-c-1':'p1:C','t-g-1':'p1:G','t-f-1':'p2:F','t-d-1':'p3:D','t-c-2':'p4:C','t-c-3':'p5:C','t-g-2':'p6:G','t-a-1':'p1:Am','t-d-2':'p2:Dm','t-a-2':'p7:Am'};
+function taskById(id){
+  if(typeof id!=='string')return null;id=LEGACY[id]||id;
+  const i=id.indexOf(':');return i<0?null:makeTask(id.slice(0,i),id.slice(i+1));
+}
+// 代表の10題(今までの課題集にあたるもの。テストと解答例に使う)
+const TASKS=Object.values(LEGACY).map(taskById);
+// 選び方 sel = {prog: 'random'|進行 id, root: 'random'|0〜11, mode: 'random'|'major'|'minor'} → 課題。
+// 「ランダム」の欄は、redraw が真なら引き直し、偽なら cur(今の課題)の値を使う。rnd は 0〜1 の乱数の関数
+function pickTask(sel,cur,redraw,rnd){
+  rnd=rnd||Math.random;
+  const curRoot=cur?DC.pitchClassNumber(DC.parseKey(cur.key).tonic):null;
+  const choose=(field,all,curVal)=>sel[field]!=='random'?[sel[field]]:(!redraw&&curVal!=null?[curVal]:all);
+  const progs=choose('prog',PROGS.map(p=>p.id),cur&&cur.prog),roots=choose('root',[...Array(12).keys()],curRoot),modes=choose('mode',['major','minor'],cur&&cur.mode);
+  let combos=[];
+  for(const p of progs)for(const r of roots)for(const m of modes){const k=keyName(+r,m);if(k&&progById(p)&&progById(p)[m])combos.push(p+':'+k);}
+  // 今の値を残す欄で合う組み合わせが無ければ(長短だけ変えて、進行がその長短に無いなど)、ランダムの欄を引き直す
+  if(!combos.length&&!redraw)return pickTask(sel,cur,true,rnd);
+  return combos.length?taskById(combos[Math.floor(rnd()*combos.length)]):null;
+}
+// 選べる組み合わせか(画面で選択肢を使えなくするため)
+const progHas=(progId,mode)=>!!(progById(progId)&&progById(progId)[mode]);
 const bassOf=t=>t.bass.trim().split(/\s+/).map(GE.N);
 // コード名の表示(B♭・D/F♯ など)。小節ごとの配列の配列
 const chordNames=t=>t.chords.split('|').map(bar=>bar.trim().split(/\s+/).map(x=>DC.formatChord(DC.parseChord(x))));
@@ -163,7 +248,7 @@ function grade(r){
   return {total,items,global:[],pass:r.complete&&!r.issues.some(x=>x.lv==='err'),complete:r.complete};
 }
 
-const GT={TASKS,taskById,bassOf,chordNames,chordsOf,label,toScore,taskFromScore,RULESET,
+const GT={TASKS,PROGS,ROOTS,LEGACY,progById,progLabel,progHas,makeTask,keyName,pickTask,taskById,bassOf,chordNames,chordsOf,label,toScore,taskFromScore,RULESET,
   keyAlter,alterChoices,APP,NAMES,RULE_LV,POINTS,analyze,grade,pointsOf,viewOf,CHORD_RULES,crossStrict,crossTonal,matched};
 root.GT=GT;
 if(typeof module!=='undefined'&&module.exports)module.exports=GT;

@@ -47,6 +47,7 @@ function parseInfo(text){
   if(!isObj(o)||o.app!=='gradus'||o.kind!=='task')throw new Error('Gradus の課題の情報(.gradus.json)ではありません。');
   if(![ED.strict,ED.tonal].includes(o.ed)||!GE.SPECIES[o.sp])throw new Error('課題の情報の版か類が読めません。');
   if(o.ed===ED.tonal&&!GT.taskById(o.taskId))throw new Error(`課題の情報の課題(${o.taskId})が、この版の課題集にありません。`);
+  if(o.ed===ED.tonal)o.taskId=GT.taskById(o.taskId).id;   // 今までの id(t-c-1 など)は新しい id に読み替える
   return o;
 }
 const wholeBars=p=>p.events.length>0&&p.events.every((e,m)=>e.t[0]===m*4*e.t[1]&&e.dur[0]===4*e.dur[1]&&e.pitches&&e.pitches.length===1);
@@ -79,9 +80,10 @@ function importAnswer(xml,infoText,opts){
   let task=null;
   if(ed==='tonal'){
     if(!fs.data.above)throw new Error('調性版の解答は、ソプラノ(上の声部)を書く形です。');
+    // 課題は「進行 × 調」。調はファイルの調、進行は和音とバスが合うもの
     const got=GT.taskFromScore(sc);
-    task=GT.TASKS.find(t=>t.key===got.key&&t.chords===got.chords&&t.bass===got.bass)||null;
-    if(!task)throw new Error(`課題集の課題と、調・和音・バスが合いません(${got.key}、${got.chords})。`);
+    task=GT.PROGS.map(p=>GT.makeTask(p.id,got.key)).find(t=>t&&t.chords===got.chords&&t.bass===got.bass)||null;
+    if(!task)throw new Error(`課題集の進行と、調・和音・バスが合いません(${got.key}、${got.chords})。`);
     if(info&&info.taskId!==task.id)throw new Error(`課題の情報の課題(${info.taskId})と、MusicXML の調・和音・バス(${task.id})が合いません。`);
   }
   const warnings=rd.warnings.concat(fs.warnings);

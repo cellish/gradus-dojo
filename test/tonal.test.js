@@ -5,7 +5,42 @@ const C=Object.assign({},require('../vendor/dojo-shared/core/src/chord.js'),requ
 const assert=require('assert');
 let pass=0;const t=(name,fn)=>{try{fn();pass++;}catch(e){console.error('FAIL',name,'\n ',e.stack||e.message);process.exitCode=1;}};
 
-t('課題集: 10題、id が重ならず、長調7つ・短調3つ',()=>{
+t('課題: 7つの進行 × 12の主音 × 長短の、選べる組み合わせすべてで、コード名が読め、バスが和音のバス音で音域の中、どの音も ♯・♭ 1つまで',()=>{
+  let n=0;
+  for(const p of T.PROGS)for(const mode of ['major','minor'])for(let pc=0;pc<12;pc++){
+    const k=T.keyName(pc,mode);assert(k,`${pc} ${mode}`);
+    const x=T.makeTask(p.id,k);
+    if(!T.progHas(p.id,mode)){assert.equal(x,null,`${p.id} ${mode}`);continue;}
+    assert(x,`${p.id}:${k}`);n++;
+    assert.equal(T.taskById(x.id),x);assert.equal(x.mode,mode);
+    const bass=T.bassOf(x),chords=T.chordsOf(x);assert.equal(chords.length,bass.length);
+    chords.forEach((c,m)=>{const sp=C.chordSpelling(c),want=sp.bass||sp.root,b=bass[m];
+      assert.equal(b.s%7,want.letter,`${x.id} ${m+1}`);assert.equal(b.a,want.alter,`${x.id} ${m+1}`);
+      const mi=G.midi(b);assert(mi>=40&&mi<=62,`${x.id} ${m+1}: ${mi}`);
+      for(const t of sp.tones)assert(Math.abs(t.alter)<=1,`${x.id} ${c.name||''}`);});
+    assert.deepEqual(T.taskFromScore(T.toScore(x,{sp:1,cp:{}})),{key:x.key,chords:x.chords,bass:x.bass},x.id);
+  }
+  assert.equal(n,(5*2+2)*12);
+  // 不自然な形しか無い組み合わせ(利用者の決定 2026-11-29)
+  assert(!T.progHas('p4','minor')&&!T.progHas('p7','major'));
+  // 綴り: 調号の少ない方、重嬰が要る短調は異名の調
+  assert.deepEqual([1,6,8,3].map(pc=>T.keyName(pc,'major')),['Db','F#','Ab','Eb']);
+  assert.deepEqual([1,8,3,10].map(pc=>T.keyName(pc,'minor')),['C#m','Abm','Ebm','Bbm']);
+});
+t('課題: 今までの id は新しい id に読み替え、選び方(ランダムを含む)から課題を作る',()=>{
+  assert.equal(T.taskById('t-a-2').id,'p7:Am');assert.equal(T.taskById('t-c-3').id,'p5:C');assert.equal(T.taskById('nope'),null);
+  let i=0;const rnd=()=>((i++*0.37)%1);
+  const cur=T.taskById('p3:D');
+  // 決めた欄はその値、ランダムの欄は redraw しなければ今の値
+  assert.equal(T.pickTask({prog:'random',root:2,mode:'minor'},cur,false,rnd).id,'p3:Dm');
+  assert.equal(T.pickTask({prog:'p1',root:'random',mode:'random'},cur,false,rnd).id,'p1:D');
+  // 今の値の進行がその長短に無ければ、ランダムの欄を引き直す(p4 は長調だけ)
+  const t4=T.pickTask({prog:'random',root:0,mode:'minor'},T.taskById('p4:C'),false,rnd);assert(t4&&t4.mode==='minor'&&t4.key==='Cm'&&t4.prog!=='p4',t4&&t4.id);
+  // 全部ランダムで引き直すと、選べる組み合わせだけが出る
+  for(let k=0;k<200;k++){const t=T.pickTask({prog:'random',root:'random',mode:'random'},cur,true);assert(t&&T.progHas(t.prog,t.mode));}
+  assert.equal(T.pickTask({prog:'p7',root:0,mode:'major'},cur,true),null);   // 選べない組み合わせ
+});
+t('課題集: 代表の10題(今までの課題集にあたるもの)。id が重ならず、長調7つ・短調3つ',()=>{
   assert.equal(T.TASKS.length,10);
   assert.equal(new Set(T.TASKS.map(x=>x.id)).size,10);
   assert.equal(T.TASKS.filter(x=>/m$/.test(x.key)).length,3);
@@ -50,10 +85,11 @@ const line=(task,sp,str,rhythm=[],ties=[])=>{const S=G.buildSlots(sp,T.bassOf(ta
 const ids=r=>r.issues.map(x=>x.id);
 const STRICT_ONLY=['dissonance','weakdis','ficta','cadStep','leading','cadForm','chromatic','leapAug','ambitus'];
 
-t('どの課題も第1〜5類で「誤り」なしに解ける(解答例を tonal-2v で判定し直す)',()=>{
-  assert.equal(SOL.length,T.TASKS.length*5);
-  for(const x of T.TASKS)for(const sp of [1,2,3,4,5]){
-    const s=SOL.find(y=>y.task===x.id&&y.sp===sp);assert(s,`${x.id} 第${sp}類の解答例が無い`);
+t('どの課題も「誤り」なしに解ける(代表の10題 × 第1〜5類と、ほかの進行 × 長短 × 主音3つの第1・4類。解答例を tonal-2v で判定し直す)',()=>{
+  for(const x of T.TASKS)for(const sp of [1,2,3,4,5])assert(SOL.some(y=>y.task===x.id&&y.sp===sp),`${x.id} 第${sp}類の解答例が無い`);
+  for(const p of T.PROGS)for(const mode of ['major','minor'])if(T.progHas(p.id,mode))
+    assert(SOL.filter(y=>{const t=T.taskById(y.task);return t.prog===p.id&&t.mode===mode;}).length>=6,`${p.id} ${mode}`);
+  for(const s of SOL){const x=T.taskById(s.task),sp=s.sp;assert(x,s.task);
     const r=T.analyze(ctxOf(x,sp,s.cp,s.rhythm,s.ties),x),g=T.grade(r);
     assert(r.complete,`${x.id} 第${sp}類: 未入力 ${r.missing}`);
     assert.deepEqual(r.issues.filter(i=>i.lv==='err').map(i=>i.x),[],`${x.id} 第${sp}類`);
