@@ -15,7 +15,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
 
-  const version = '0.11.0';
+  const version = '0.12.0';
   const ALL = ['answer', 'given', 'reference'];
   // 音高・音名の綴りが同じ(オクターヴは見ない)
   const sameName = (p, q) => !!p && !!q && C.sameSpelling(p, q);
@@ -136,28 +136,34 @@
   /* 掛留(D35 の第4類。厳格版の susp・prep を和音に読み替え): 拍頭へタイで続く音(その列で打鍵しない)が、今の和音の構成音でないとき、
    *   prep  その音を打鍵した列の和音の構成音でない(準備されていない)
    *   susp  次に打鍵する音が、2度下行(度数で1つ下、半音で1か2下)で、その列の和音の構成音になっていない(次が未入力なら保留)
-   * params.roles(既定 ['answer']) */
+   * params.roles(既定 ['answer'])
+   * 掛留の見分け方と解決の条件は suspensionAt(third も使う。同じ条件を2か所に書かない) */
+  // 声部 v の列 c の音が掛留(拍頭へタイで続き、その列で打鍵せず、今の和音の構成音でない音)なら
+  //   { p: その音, prepCol: 打鍵した列(無ければ undefined), resCol: 次に打鍵する列(無ければ undefined),
+  //     q: その音(未入力なら null), resolved: q が2度下行(度数で1つ下、半音で1か2下)で、resCol の和音の構成音 }、掛留でなければ null
+  function suspensionAt(view, ctx, v, c) {
+    const col = view.columns[c], p = col.notes[v];
+    if (!col.chord || !isStrong(col) || !p || attacks(col, v) || isCT(p, col.chord)) return null;
+    const P = ctx.attacks(v), before = P.filter((x) => x < c), resCol = P.find((x) => x > c);
+    const q = resCol === undefined ? undefined : view.columns[resCol].notes[v];
+    const resolved = !!q && q.step - p.step === -1 && [-1, -2].includes(C.toMidi(q) - C.toMidi(p)) && isCT(q, view.columns[resCol].chord);
+    return { p, prepCol: before[before.length - 1], resCol, q, resolved };
+  }
   function suspensions(view, ctx, roles, kind) {
     const out = [];
     view.columns.forEach((col, c) => {
-      if (!col.chord || !isStrong(col)) return;
       for (const v of ctx.voicesOf(roles)) {
-        const p = col.notes[v];
-        if (!p || attacks(col, v) || isCT(p, col.chord)) continue;
-        const P = ctx.attacks(v), before = P.filter((x) => x < c), after = P.filter((x) => x > c);
+        const sp = suspensionAt(view, ctx, v, c);
+        if (!sp) continue;
+        const { p, prepCol: ca, resCol: nb } = sp;
         const id = view.voices[v].id, vars = { voice: ctx.voice(v).name, note: p, chord: chordName(col.chord) };
         if (kind === 'prep') {
-          const ca = before[before.length - 1];
           const ch = ca === undefined ? null : view.columns[ca].chord;
           if (ca !== undefined && isCT(p, ch)) continue;
           out.push({ refs: ca === undefined ? [{ col: c, voice: id }] : [{ col: ca, voice: id }, { col: c, voice: id }], vars });
         } else {
-          const nb = after[0];
           if (nb === undefined) { out.push({ refs: [{ col: c, voice: id }], case: 'none', vars }); continue; }
-          const q = view.columns[nb].notes[v];
-          if (q === null) continue;
-          const dd = q.step - p.step, dm = C.toMidi(q) - C.toMidi(p);
-          if (dd === -1 && (dm === -1 || dm === -2) && isCT(q, view.columns[nb].chord)) continue;
+          if (sp.q === null || sp.resolved) continue;
           out.push({ refs: [{ col: c, voice: id }, { col: nb, voice: id }], case: 'resolve', vars });
         }
       }
@@ -194,7 +200,10 @@
     return out;
   }
 
-  /* third(D36 ②): 拍頭で全部の声部が鳴っているのに、和音の第3音が無い(空虚5度・8度)。最初と最後の和音(の拍頭の列)は除く */
+  /* third(D36 ②): 拍頭で全部の声部が鳴っているのに、和音の第3音が無い(空虚5度・8度)。最初と最後の和音(の拍頭の列)は除く。
+   * 0.12.0(D39): その列のどれかの声部が掛留(suspensionAt)で、同じ和音のうちに解決し、解決の列で第3音が鳴っていれば
+   * (解決の音でも、そのとき鳴っている他の声部の音でも)出さない(4-3 の掛留など)。指摘の位置は拍頭の列のまま。
+   * 解決の音が未入力なら保留する(出さない。作者の確認)。解決しない・解決の前に和音が変わる、のときは今までどおり出す */
   function thirdRule(view, params, ctx) {
     const out = [];
     const cols = view.columns.map((col, c) => c).filter((c) => view.columns[c].chord && isStrong(view.columns[c]));
@@ -206,6 +215,15 @@
       const col = view.columns[c], ch = col.chord;
       if (!ch.third || col.notes.some((x) => !x)) return;
       if (col.notes.some((x) => sameName(x, ch.third))) return;
+      const thirdAtResolution = col.notes.some((x, v) => {
+        const sp = suspensionAt(view, ctx, v, c);
+        if (!sp || sp.resCol === undefined) return false;
+        const rc = view.columns[sp.resCol];
+        if (!rc.chord || rc.chord.id !== ch.id) return false;
+        if (sp.q === null) return true;   // 同じ和音のうちの解決が未入力: 保留
+        return sp.resolved && rc.notes.some((y) => sameName(y, ch.third));
+      });
+      if (thirdAtResolution) return;
       out.push({ refs: col.notes.map((x, v) => ({ col: c, voice: view.voices[v].id })), vars: { chord: chordName(ch), third: ch.third } });
     });
     return out;
@@ -327,6 +345,6 @@
   C.registerRule('last', lastTonal);
   C.registerRule('outOfKey', outOfKeyRule);
 
-  return { version, seventhResolution, leadingToneDouble, chordToneRule, nonChordTone, nctForm, suspRule, prepRule,
+  return { version, seventhResolution, leadingToneDouble, chordToneRule, nonChordTone, nctForm, suspensionAt, suspRule, prepRule,
     bassNoteRule, sixFourRule, thirdRule, leadingToneResolution, firstTonal, lastTonal, outOfKeyRule };
 });

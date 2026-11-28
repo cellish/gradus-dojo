@@ -21,7 +21,7 @@ os:                  # 対応 / 一部制限 / 非対応 / 未確認
 - 書法コアを core 0.9.0 に上げ(判定は同じ)、GR の形 `{sp, cf, above, cp, rhythm, ties}` とコアの楽譜データ(dojo-score/1)を行き来する `toScore`・`fromScore` を engine.js に置いた(保存形式は同じ。T26)。全練習の課題・「学ぶ」の模範例と悪い例・解答探索の答え・乱数の解答で元に戻り、楽譜データを通しても `analyze` の記録 `test/baseline/` と一致する。MusicXML(コアの `musicxml.js`)を通っても同じ音に戻る(テストで確認。書き出しの画面はまだ無い)。テスト 35 件が通る
 - 規則 id をコアと同じものに改め(`antiparallel`→`contrary`、`leapBig`→`leap`、`range`→`ambitus`)、保存を `gradus-v3` に移した(`gradus-v2` は残す。旧 id の設定・記録・書き出しは読み込み時に直す。段階3a)
 - **調性版**(段階7a の前半、T32。`dev` のみ): 見出しの下の「版: 厳格(フックス)|調性」(`?ed=tonal`・`#ed=tonal` でも)。課題集10題(和音の進行とバスを与え、ソプラノを第1〜5類で書く)、和音記号と音の役割の印(R・3・5・7 / 経・刺・カ・二・掛・非)、ruleset `tonal-2v` での判定と採点(`js/tonal.js`)。保存は別のキー `gradus-tonal-v1`(`gradus-v3` の構造は同じ)、判定の基準も版ごと。調性版は「練習」「記録」だけ。全課題 × 第1〜5類で「誤り」なしの解答が作れることをテストで確かめた(`node test/tonal.test.js`、11件)。書法コアは 0.11.0
-- 配布: Claude上のページ(版 1795179194-5ae3、2026-11-25 の修正は未反映)。PWA のキャッシュは `gradus-v24`
+- 配布: Claude上のページ(版 1795179194-5ae3、2026-11-25 の修正は未反映)。PWA のキャッシュは `gradus-v25`
 
 ## 現在の検討事項（主要3件まで）
 - 声部の交差を誤りのままにするか、第3・5類で短い交差を許すか
@@ -33,7 +33,7 @@ os:                  # 対応 / 一部制限 / 非対応 / 未確認
 - Claude上のページを再公開する(2026-11-25 の修正を反映)
 
 ## 共通部品の状況
-- 書法コア(綴り・音程): 共通化済み(dojo-shared core 0.11.0 の `pitch.js`。`N`・`midi`・`interval`・`motion`)
+- 書法コア(綴り・音程): 共通化済み(dojo-shared core 0.12.0 の `pitch.js`。`N`・`midi`・`interval`・`motion`)
 - 書法コア(楽譜データ): `toScore`・`fromScore` で行き来できる(core の `score.js`)。調性版の判定は楽譜データ(調・和音つき)から作る。画面と保存は GR の形のまま
 - 書法コア(判定): 厳格版は声部対の規則6つ(ruleset `strict-2v`)、調性版は旋律の規則を除く全部(ruleset `tonal-2v`)がコアの `judge`。旋律の規則と採点は独自実装(`js/engine.js`・`js/tonal.js`)
 - 楽譜の浄書: 独自実装(VexFlow 5 を同梱。リハモ道場と同じファイル)

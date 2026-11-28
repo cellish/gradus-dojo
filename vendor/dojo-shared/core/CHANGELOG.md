@@ -2,6 +2,16 @@
 
 書法の部品(`DojoCore`)。版番号の上げ方は `../CLAUDE.md`。タグは `core-v<版>`(例 `core-v0.1.0`)。
 
+## 0.12.0(2026-11-28)
+QUEUE T34(D39)。**判定が変わる**: `third`(第3音が無い)を、掛留の拍頭では解決の音で見るようにした。tonal-2v を使うアプリ(GR の調性版)で、第4類の 4-3 などの掛留の拍頭に出ていた注意が消える。**GR(strict-2v)・VL(tonal-4v)の判定は変わらない**(parity テストが通る。どちらも `third` を使わない)。**足した例の期待値は作者が確認した**(`core/tasks/tonal-2v/CHECK.md` の先頭)。確認の後に `core-v0.12.0` のタグを付けた。
+
+- `rules/harmonic.js`: 掛留の見分け方と解決の条件を `suspensionAt(view, ctx, v, c)` にまとめた(`susp`・`prep` と `third` が使う。公開もする)。`susp`・`prep` の判定は変わらない
+- `third`: 拍頭の列に第3音が無くても、どれかの声部が掛留で、同じ和音(コード名が同じ)のうちに2度下行して解決し、解決の列で第3音が鳴っていれば(解決の音でも他の声部の音でも)出さない。指摘の位置は拍頭の列のまま。同じ和音のうちの解決の音が未入力なら保留する(出さない。作者の確認で直した)。解決しない・解決の前に和音が変わる、のときは今までどおり出す
+- `core/tasks/tonal-2v/cases.json` に5例(4-3 は出ない、9-8 は出る、タイの無い拍頭は出る、解決の前に和音が変わると出る、解決が未入力なら出ない)。作者が確認した(`checked: true`)。CHECK.md の先頭に確認の結果を書いた
+- 直した条件を4か所わざと壊す(和音の一致を見ない、解決の列の第3音を見ない、除外をやめる、タイを問わない、未入力を保留しない)と、それぞれ狙った例でテストが落ちることを確かめた
+
+アプリ側の移し方: GR は `src/` と `data/rulesets/tonal-2v.js` をコピーし直す(ruleset の中身は変わらないが版をそろえる)。調性版の解答例(`test/tonal-solutions.json`)で `third` の指摘の一覧を取り込みの前後で比べ、作者に見せる(QUEUE T35)。`third` は「注意」なので合格の判定は変わらない。VL・RH・PH・AD は変える所が無い(取り込むなら `src/` をコピーし直すだけ)。
+
 ## 0.11.0(2026-11-28)
 段階7a のコアの側(QUEUE T31、D33〜D38)。Gradus の調性版の規則と ruleset `tonal-2v` を足した。**GR(strict-2v)・VL(tonal-4v)の判定は変わらない**(parity テストが通る)。**規則ごとの期待値は作者が確認した**(`core/tasks/tonal-2v/CHECK.md`)。確認の後に `core-v0.11.0` のタグを付けた。
 
@@ -251,7 +261,8 @@ QUEUE T12(VL の音高の計算をコアに置き換える)で足りなかった
 
 | アプリ | 取り込んだ版 | 確認手順 |
 |---|---|---|
-| GR | 0.9.0 | node test/engine.test.js(判定の記録 test/baseline/ との照合を含む)と 1280/390px の画面。版を上げたら core/test/gr-rules-parity.test.js も。楽譜データとの変換(`toScore`・`fromScore`)の往復と、楽譜データを通した記録の照合も engine.test.js にある |
+| GR | 0.11.0 | node test/engine.test.js(判定の記録 test/baseline/ との照合を含む)と node test/tonal.test.js(調性版。課題集10題 × 第1〜5類の解答例 test/tonal-solutions.json が合格すること)と 1280/390px の画面。版を上げたら core/test/gr-rules-parity.test.js と tonal-2v.test.js も。楽譜データとの変換(`toScore`・`fromScore`)の往復と、楽譜データを通した記録の照合も engine.test.js にある |
 | VL | 0.5.0 | node --test(voice-leading-dojo 直下。test/baseline/examples.json は変えない)と 1280/480px の画面。版を上げたら core/test/vl-rules-parity.test.js も |
 | RH | 0.7.0 | node --test と python3 tools/smoke.py(reharm-dojo 直下)と 1280/480/390px の画面。全収録曲の全音の役割(`roleOf`)と各枠の判定を JSON にして前後で同じこと。版を上げたら core/test/rh-chord-parity.test.js と rh-role-parity.test.js も |
+| PH | 0.6.0(`src/pitch.js`・`src/chord.js`・`data/chord-qualities.js`) | python3 tools/test.py(phrasing-dojo 直下。Playwright と Chromium で全課題を日英で通し、「all good」と出れば合格)。種類表を変えたら、9th・sus など鳴らす4音が変わる課題がないかも見る |
 | AD | 0.6.0(`data/chord-qualities.json` だけ。Swift なのでコードは使わない) | scripts/test.sh(adlib-dojo 直下。ChordQualityTableTests が vendor/dojo-shared/core/data/ のコピーを読み、StandardLibraryReadingTests が収録20曲の読みを記録と比べる)。種類表を変えたらコピーし直し、Swift の書き写しも直す |

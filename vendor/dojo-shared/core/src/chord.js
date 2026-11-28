@@ -21,7 +21,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C, readTable) {
   'use strict';
 
-  const version = '0.11.0';
+  const version = '0.12.0';
   const LETTERS = 'CDEFGAB';
   const ACC = { '': 0, '#': 1, '♯': 1, 'b': -1, '♭': -1 };
 
