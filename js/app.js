@@ -103,14 +103,17 @@ const TSTORE='gradus-tonal-v1';
 let tstore={drafts:{},prefs:{},history:[],stats:{}};
 const okSp=x=>!!SPECIES[x];
 function normTStore(){
-  const okTask=id=>!!T.taskById(id);
-  const d={};for(const[k,v]of Object.entries(isObj(tstore.drafts)?tstore.drafts:{})){const m=k.match(/^([1-5])-(.+)$/);
-    if(m&&okTask(m[2])&&isObj(v))d[k]={cp:cleanCp(v.cp),rhythm:cleanArr(v.rhythm),ties:cleanArr(v.ties)};}
+  // 課題 id は T.taskById で今の id に直す(2026-11-28 までの固定の10題の id t-c-1 などを、進行:調 の id に読み替える)
+  const canon=id=>{const t=T.taskById(id);return t?t.id:null;};
+  const d={};for(const[k,v]of Object.entries(isObj(tstore.drafts)?tstore.drafts:{})){const m=k.match(/^([1-5])-(.+)$/),id=m&&canon(m[2]);
+    if(id&&isObj(v)&&!d[m[1]+'-'+id])d[m[1]+'-'+id]={cp:cleanCp(v.cp),rhythm:cleanArr(v.rhythm),ties:cleanArr(v.ties)};}
   tstore.drafts=d;
-  const pf=isObj(tstore.prefs)?tstore.prefs:{};
-  tstore.prefs={sp:okSp(pf.sp)?pf.sp:1,task:okTask(pf.task)?pf.task:T.TASKS[0].id,levels:cleanLevels(pf.levels,'tonal')};
-  tstore.history=cleanArr(tstore.history).filter(e=>isObj(e)&&okSp(e.sp)&&typeof e.id==='string'&&okTask(e.task)&&isObj(e.cp))
-    .map(e=>({...e,cp:cleanCp(e.cp),rhythm:cleanArr(e.rhythm),ties:cleanArr(e.ties)}));
+  const pf=isObj(tstore.prefs)?tstore.prefs:{},sl=isObj(pf.sel)?pf.sel:{};
+  const sel={prog:sl.prog==='random'||T.progById(sl.prog)?sl.prog:'p1',root:sl.root==='random'||(Number.isInteger(sl.root)&&sl.root>=0&&sl.root<12)?sl.root:0,
+    mode:['random','major','minor'].includes(sl.mode)?sl.mode:'major'};
+  tstore.prefs={sp:okSp(pf.sp)?pf.sp:1,task:canon(pf.task)||T.TASKS[0].id,sel,levels:cleanLevels(pf.levels,'tonal')};
+  tstore.history=cleanArr(tstore.history).filter(e=>isObj(e)&&okSp(e.sp)&&typeof e.id==='string'&&canon(e.task)&&isObj(e.cp))
+    .map(e=>({...e,task:canon(e.task),key:e.sp+'-'+canon(e.task),cp:cleanCp(e.cp),rhythm:cleanArr(e.rhythm),ties:cleanArr(e.ties)}));
   tstore.stats=isObj(tstore.stats)?Object.fromEntries(Object.entries(tstore.stats).filter(([k,v])=>T.NAMES[k]&&isObj(v))):{};
 }
 function loadTStore(){try{const d=JSON.parse(localStorage.getItem(TSTORE)||'null');if(isObj(d))tstore=Object.assign(tstore,d);}catch(e){}normTStore();}
@@ -131,7 +134,7 @@ const H=6,TOP=26,SMAX=45,SMIN=14,GAP=30;
 const y=s=>TOP+(SMAX-s)*H+(s<=27?GAP:0);
 function stepAt(yy){if(yy>y(28)+H+GAP/2)return Math.min(27,Math.round(SMAX-(yy-TOP-GAP)/H));return Math.max(28,Math.round(SMAX-(yy-TOP)/H));}
 const NOTE_BOTTOM=y(SMIN);
-const state={edition:'strict',task:null,cross:false,cfTemp:null,view:'practice',sp:1,mode:'dorian',above:true,cp:{},rhythm:[],ties:[],sel:0,
+const state={edition:'strict',task:null,tsel:{prog:'p1',root:0,mode:'major'},cross:false,cfTemp:null,view:'practice',sp:1,mode:'dorian',above:true,cp:{},rhythm:[],ties:[],sel:0,
   hints:false,fb:'live',ivMode:'raw',levels:{},zoom:1,checkedSig:null,compare:null,focus:[],hist:[],future:[],example:false,playing:false,playSlot:-1};
 const busy={cmp:false,gen:false,review:false,custom:false,fill:false};
 let review=null,stash=null,curS=[],curV=[],lastR=null,clefFit=null,drawer=null;
@@ -191,21 +194,36 @@ function loadDraft(){
   if(state.example)state.sel=3;
   else{const e=curS.findIndex((s,i)=>editable(s)&&!s.optRest&&!curV[i]);if(e>=0)state.sel=e;}
 }
-function saveDraft(){if(state.view==='review'||state.fill)return;if(tonal())tdirty=true;drafts()[dkey()]=snapshot();savePrefs();}
+function saveDraft(){if(state.view==='review'||state.fill)return;if(tonal())tdirty=true;
+  // 調性版はランダムで課題をいくつも開くので、何も書いていない課題の下書きは残さない
+  if(tonal()&&!Object.keys(state.cp).length)delete tstore.drafts[dkey()];else drafts()[dkey()]=snapshot();
+  savePrefs();}
 // 調性版を開いている間、厳格版の類・位置・判定の基準は strictKeep に取っておき、gradus-v3 にはそれを書く
 let strictKeep=null;
 function savePrefs(){
   const sk=tonal()?strictKeep:{sp:state.sp,above:state.above,levels:state.levels};
   store.prefs={sp:sk.sp,mode:state.mode,above:sk.above,hint:state.hints,fb:state.fb,ivMode:state.ivMode,levels:sk.levels,zoom:state.zoom,tempo:+$('#tempo').value,midi:midiOn,edition:state.edition};
-  if(tonal()){tstore.prefs={sp:state.sp,task:curTask().id,levels:state.levels};tdirty=true;}
+  if(tonal()){tstore.prefs={sp:state.sp,task:curTask().id,sel:Object.assign({},state.tsel),levels:state.levels};tdirty=true;}
   persist();}
+function switchTask(t){if(state.playing)stopPlayback();if(t.id===curTask().id){render();return;}saveDraft();state.task=t.id;loadDraft();saveDraft();render();}
+// 課題を直接開いたとき(記録・読み込み)、値を決めてある欄をその課題に合わせる(「ランダム」の欄はそのまま)
+function syncSel(t){let root=0;for(let k=0;k<12;k++)if(T.keyName(k,t.mode)===t.key)root=k;
+  if(state.tsel.prog!=='random')state.tsel.prog=t.prog;if(state.tsel.root!=='random')state.tsel.root=root;if(state.tsel.mode!=='random')state.tsel.mode=t.mode;}
+function drawTaskSel(){
+  const t=curTask(),sl=state.tsel;
+  $('#progSel').value=sl.prog;$('#rootSel').value=String(sl.root);$('#modeSel').value=sl.mode;
+  // 決めてある長短に無い進行、決めてある進行に無い長短は選べない
+  [...$('#progSel').options].forEach(o=>{o.disabled=o.value!=='random'&&sl.mode!=='random'&&!T.progHas(o.value,sl.mode);});
+  [...$('#modeSel').options].forEach(o=>{o.disabled=o.value!=='random'&&sl.prog!=='random'&&!T.progHas(sl.prog,o.value);});
+  $('#taskNow').innerHTML=`今の課題: <b>${esc(T.label(t))}</b>(${esc(T.chordNames(t).map(b=>b.join(' ')).join(' | '))})`;
+}
 // 版の切り替え(DESIGN 4.4)。調性版は「練習」と「記録」だけ
 function setEdition(ed,boot){
   if(ed!=='tonal')ed='strict';if(ed===state.edition)return;
   if(!boot){if(!fillGuard('ed'))return;if(state.playing)stopPlayback();closeDrawer();leaveReview();saveDraft();}
   if(ed==='tonal'){
     strictKeep={sp:state.sp,above:state.above,levels:state.levels};
-    state.edition='tonal';state.sp=tstore.prefs.sp;state.task=tstore.prefs.task;state.above=true;state.levels=cleanLevels(tstore.prefs.levels,'tonal');
+    state.edition='tonal';state.sp=tstore.prefs.sp;state.task=tstore.prefs.task;state.tsel=Object.assign({},tstore.prefs.sel);state.above=true;state.levels=cleanLevels(tstore.prefs.levels,'tonal');
     if(!['practice','history'].includes(state.view))state.view='practice';
   }else{
     const sk=strictKeep||{sp:1,above:true,levels:{}};strictKeep=null;
@@ -643,7 +661,7 @@ function mxImport(sp){
 function applyImport(res){
   if(state.playing)stopPlayback();
   const d=res.data;
-  if(res.ed==='tonal'){setEdition('tonal');saveDraft();state.task=res.task;}
+  if(res.ed==='tonal'){setEdition('tonal');saveDraft();state.task=res.task;syncSel(curTask());}
   else{
     setEdition('strict');saveDraft();
     const notes=d.cf.map(noteStr).join(' ');
@@ -1092,7 +1110,7 @@ function render(){
   document.querySelectorAll('.tabs [data-view]').forEach(b=>{b.hidden=tonal()&&!['practice','history'].includes(b.dataset.view);});
   document.querySelectorAll('#edSeg [data-ed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ed===state.edition));
   {const vs=$('#voiceSel').options,[a,b]=tonal()?['バスのみ','ソプラノのみ']:['定旋律のみ','対旋律のみ'];vs[1].textContent=a;vs[2].textContent=b;}
-  if(tonal())$('#taskSel').value=curTask().id;
+  if(tonal())drawTaskSel();
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));
   $('#subTitle').textContent=v==='learn'?`学ぶ · ${SPECIES[learn.sp].name}`:v==='drill'?`ドリル · ${drillInfo(drill.id).title}`:v==='history'?'記録':v==='review'?`復習 · ${SPECIES[state.sp].name}`:`${tonal()?'調性 · ':''}${SPECIES[state.sp].name} · ${SPECIES[state.sp].ratio}`;
   {const pk=presetOf(state.levels);$('#rulesBtn').textContent=(tonal()?'調性版の規則':`${SPECIES[state.sp].name}の規則`)+(pk==='fux'||pk==='tonal'?'':` · ${presetName(state.levels)}`);}
@@ -1141,7 +1159,7 @@ function openHistory(id){
   if(state.fill)quitFill();
   const e=hist().find(x=>x.id===id);if(!e)return;
   leaveReview();
-  if(tonal()){state.sp=e.sp;state.task=e.task;}else{
+  if(tonal()){state.sp=e.sp;state.task=e.task;syncSel(curTask());}else{
   if(!cfEntry(e.mode)){
     if(!e.cfNotes){toast('この解答の定旋律は削除されているため開けません。');return;}
     store.cfs.push({id:e.mode,kind:'user',label:e.label||'復元した定旋律',notes:e.cfNotes,t:Date.now()});refreshCfSelect();
@@ -1527,10 +1545,21 @@ $('#paneCf').addEventListener('click',e=>{if(e.target.id!=='cfDel')return;const 
   if(pendingDel!=='cf:'+id){armDelete('cf:'+id);return;}
   pendingDel=null;removeCF(id);cfMsg='';state.mode='dorian';loadDraft();saveDraft();refreshCfSelect();render();toast('定旋律を削除しました(保存した解答の記録は残ります)。');});
 function setPos(ab){if(state.above===ab)return;if(!fillGuard('pos'))return;if(state.playing)stopPlayback();saveDraft();state.above=ab;loadDraft();saveDraft();render();}
-$('#posAbove').addEventListener('click',()=>setPos(true));
+$('#posAbove').addEventListener('click',()=>setPos(true));$('#posBelow').addEventListener('click',()=>setPos(false));
 $('#edSeg').addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(b)setEdition(b.dataset.ed);});
-{const ts=$('#taskSel');ts.innerHTML=T.TASKS.map(x=>`<option value="${x.id}">${esc(T.label(x))}(${esc(T.chordNames(x).map(b=>b.join(' ')).join(' | '))})</option>`).join('');
-  ts.addEventListener('change',()=>{if(state.playing)stopPlayback();saveDraft();state.task=ts.value;loadDraft();saveDraft();render();});}$('#posBelow').addEventListener('click',()=>setPos(false));
+/* 調性版の課題の選び方(進行・主音・長短。どれも「ランダム」を選べる。PLAN 2026-11-29)。
+ * 値を選ぶとすぐその課題にし、「ランダム」の欄は今の課題の値のまま、「新しい課題」で引き直す。選べない組み合わせの選択肢は使えなくする */
+{const opt=(v,t)=>`<option value="${v}">${esc(t)}</option>`,R='ランダム';
+  $('#progSel').innerHTML=opt('random',`進行: ${R}`)+T.PROGS.map(p=>opt(p.id,p.name?`${p.name}(${p.minor.split(' ').join('–')})`:T.progLabel(p))).join('');
+  $('#rootSel').innerHTML=opt('random',`主音: ${R}`)+T.ROOTS.map((n,k)=>opt(k,'主音 '+n)).join('');
+  $('#modeSel').innerHTML=opt('random',`長短: ${R}`)+opt('major','長調')+opt('minor','短調');
+  const onSel=(field,v)=>{state.tsel[field]=v==='random'?'random':field==='root'?+v:v;const t=T.pickTask(state.tsel,curTask(),false);if(t)switchTask(t);else{savePrefs();render();}};
+  $('#progSel').addEventListener('change',e=>onSel('prog',e.target.value));
+  $('#rootSel').addEventListener('change',e=>onSel('root',e.target.value));
+  $('#modeSel').addEventListener('change',e=>onSel('mode',e.target.value));
+  $('#newTask').addEventListener('click',()=>{const t=T.pickTask(state.tsel,curTask(),true);
+    if(!['prog','root','mode'].some(f=>state.tsel[f]==='random'))toast('「ランダム」の欄がありません。進行・主音・長短のどれかを「ランダム」にすると、そこを引き直します。');
+    if(t)switchTask(t);});}
 $('#playBtn').addEventListener('click',()=>playAll());
 $('#tempo').addEventListener('input',e=>{$('#tempoVal').textContent='♩ = '+e.target.value;});
 $('#tempo').addEventListener('change',()=>{if(state.view!=='review')savePrefs();});

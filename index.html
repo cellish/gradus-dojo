@@ -38,8 +38,9 @@
   <section class="taskbar" aria-label="課題" data-show="practice">
     <div class="grp"><span class="lab">類</span>
       <div class="seg sp-seg" role="group" aria-label="類" id="spSeg"></div></div>
-    <div class="grp grow" data-ed-only="tonal"><label class="lab" for="taskSel">課題(和音の進行とバス)</label>
-      <div class="row"><select id="taskSel"></select></div></div>
+    <div class="grp grow" data-ed-only="tonal"><span class="lab">課題(進行・主音・長短)</span>
+      <div class="row"><select id="progSel" aria-label="進行"></select><select id="rootSel" aria-label="主音"></select><select id="modeSel" aria-label="長調・短調"></select><button class="btn" id="newTask" type="button" title="「ランダム」にした欄を引き直します">新しい課題</button></div>
+      <div class="tasknow" id="taskNow" aria-live="polite"></div></div>
     <div class="grp grow" data-ed-only="strict"><label class="lab" for="cfSel">定旋律</label>
       <div class="row"><select id="cfSel"></select><button class="btn" id="quickGen" type="button" title="新しい定旋律を自動生成します">新しい定旋律</button><button class="btn ghost-btn" type="button" data-drawer="cf" aria-controls="drawer">定旋律の管理…</button></div></div>
     <div class="grp keeplab" data-ed-only="strict"><span class="lab">対旋律の位置</span>

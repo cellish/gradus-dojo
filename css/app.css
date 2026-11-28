@@ -270,6 +270,8 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .crossbox{margin-top:14px;padding-top:4px;border-top:1px dashed var(--hair)}
 .edrow{display:flex;align-items:center;gap:8px;margin-top:6px}
 .edrow .seg button{padding:4px 12px;min-height:28px}
+.tasknow{margin-top:4px;font-size:13px;color:var(--muted)}
+.tasknow b{color:var(--ink);font-weight:600}
 .edrow .lab{font-size:11px;letter-spacing:.08em;color:var(--muted)}
 .sol .nb{fill:none;stroke:var(--perfect);stroke-width:2}
 .sol .hole{display:none}
