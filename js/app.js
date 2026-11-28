@@ -5,6 +5,7 @@
 'use strict';
 const G=window.GE;
 const T=window.GT;   // 調性版(js/tonal.js)
+const X=window.GX;   // MusicXML の書き出し・読み込み(js/exchange.js)
 const {LETTERS,N,midi,nameOf,noteStr,cpy,ivName,FUX,MODES,FUX_NOTES,modeOf,SPECIES,PATTERNS,PAT_FIRST,PAT_MID,hasEighth,
   defaultRhythm,RULES,RULE_LV,PRESETS,INJECT,buildSlots,skey,valsOf,editable,analyze,cfIssues,parseCF,migrateIds,readStore}=G;
 const LEFT=G.LEFT;
@@ -210,7 +211,7 @@ function setEdition(ed,boot){
     const sk=strictKeep||{sp:1,above:true,levels:{}};strictKeep=null;
     state.edition='strict';state.sp=sk.sp;state.above=sk.above;state.levels=sk.levels;
   }
-  ioMode=null;ioMsg='';
+  ioMode=null;ioMsg='';if(!mx.inXml)mx.mode=null;
   if(!boot){loadDraft();saveDraft();render();}
 }
 function commit(next){
@@ -607,7 +608,7 @@ function drawPracticePanel(r){
   }
   h+=compareBox();
   if(state.fill)h=(state.fill.guided?guidedBox(r):fillBox(r))+h;
-  else h+=`<div class="btnrow"><button class="btn primary" type="button" id="saveBtn">この解答を保存</button><button class="btn" type="button" id="crossBtn" aria-pressed="${state.cross}" title="もう一方の版の規則で、同じ解答を判定し直します">${state.cross?'別の版の判定を閉じる':`${tonal()?'厳格版':'調性版'}で判定し直す`}</button></div>`;
+  else h+=`<div class="btnrow"><button class="btn primary" type="button" id="saveBtn">この解答を保存</button><button class="btn" type="button" id="crossBtn" aria-pressed="${state.cross}" title="もう一方の版の規則で、同じ解答を判定し直します">${state.cross?'別の版の判定を閉じる':`${tonal()?'厳格版':'調性版'}で判定し直す`}</button><button class="btn" type="button" id="mxBtn" aria-pressed="${!!mx.mode}" title="解答を MusicXML で書き出す・読み込む(MuseScore などの楽譜ソフトとの受け渡し)">MusicXML…</button></div>`+mxBox();
   h+=`<dl class="stats"><div><dt>拍頭での反行の割合</dt><dd>${st.moves?Math.round(st.contra/st.moves*100)+'%':'―'}</dd></div><div><dt>途中の拍頭の完全協和</dt><dd>${st.perf}回</dd></div><div><dt>${tonal()?'ソプラノ':'対旋律'}の音域</dt><dd>${st.span?st.span+'度':'―'}</dd></div><div><dt>跳躍(3度以上)</dt><dd>${st.leaps}回</dd></div></dl>`;
   if(judge){
     h+=`<h2>指摘<span>${r.issues.length}件 · クリックで該当箇所を再生</span></h2>`;
@@ -620,6 +621,63 @@ function drawPracticePanel(r){
   h+=`<p class="toast" role="status">${toastMsg}</p>`;
   $('#panel').innerHTML=h;
 }
+/* MusicXML の書き出し・読み込み(DESIGN 4.5)。課題の役割・版・類は MusicXML に入れず(D09)、課題の情報の JSON(.gradus.json)を一緒に出す。
+ * ファイルの保存が使えない所(Claude上のページ)のために、テキストも表示してコピーできるようにする(CLAUDE.md 9) */
+const mx={mode:null,xml:'',info:'',msg:'',choice:null,inXml:'',inInfo:''};
+function download(name,text,type){try{const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);return true;}catch(e){return false;}}
+function mxExport(){
+  const ent=cfEntry(state.mode),ex=X.exportAnswer({ed:state.edition,sp:state.sp,cp:state.cp,rhythm:state.rhythm,ties:state.ties,task:tonal()?curTask().id:undefined,
+    cf:cf(),above:state.above,title:tonal()?undefined:`${ent?ent.short:'定旋律'} · ${SPECIES[state.sp].name}`});
+  const base=`gradus-${tonal()?curTask().id:state.mode}-sp${state.sp}`;
+  download(base+'.musicxml',ex.xml,'application/vnd.recordare.musicxml+xml');download(base+'.gradus.json',JSON.stringify(ex.info,null,1),'application/json');
+  mx.mode='export';mx.xml=ex.xml;mx.info=JSON.stringify(ex.info,null,1);mx.choice=null;
+  mx.msg=(ex.unentered?`未入力の ${ex.unentered} 音は休符として書きました(このアプリで読み込むと未入力に戻ります)。`:'')+'ファイルの保存が始まらない場合(Claude上のページなど)は、下のテキストをコピーして、名前の終わりを .musicxml と .gradus.json にして保存してください。';
+  render();
+}
+function mxImport(sp){
+  let res;
+  try{res=X.importAnswer(mx.inXml,mx.inInfo,{sp,cfs:Object.keys(FUX_NOTES).map(k=>FUX_NOTES[k].map(noteStr).join(' ')).concat(store.cfs.map(e=>e.notes))});}
+  catch(e){mx.msg=esc(e.message);mx.choice=null;render();return;}
+  if(res.needChoice){mx.choice=res;mx.msg=`課題の情報(.gradus.json)が無く、音の並びだけでは類が決まりません(${res.candidates.map(k=>SPECIES[k].name).join('・')}のどれとも読めます)。類を選んでください。`;render();return;}
+  applyImport(res);
+}
+function applyImport(res){
+  if(state.playing)stopPlayback();
+  const d=res.data;
+  if(res.ed==='tonal'){setEdition('tonal');saveDraft();state.task=res.task;}
+  else{
+    setEdition('strict');saveDraft();
+    const notes=d.cf.map(noteStr).join(' ');
+    let id=Object.keys(FUX_NOTES).find(k=>FUX_NOTES[k].map(noteStr).join(' ')===notes)||(store.cfs.find(e=>e.notes===notes)||{}).id;
+    if(!id){id=addCF('user',d.cf);const e=store.cfs.find(x=>x.id===id);if(e)e.label=e.label.replace(/^自作/,'読み込み');}
+    state.mode=id;state.above=d.above;refreshCfSelect();
+  }
+  state.sp=d.sp;loadDraft();state.view='practice';
+  mx.mode=null;mx.choice=null;mx.msg='';mx.inXml='';mx.inInfo='';
+  commit({cp:d.cp,rhythm:d.rhythm.slice(),ties:d.ties.slice()});
+  const notes=[];
+  if(res.emptyAsRest)notes.push(`休符になっていた ${res.emptyAsRest} 音は未入力として読みました`);
+  if(res.cfGuessed)notes.push('どちらが定旋律か分からなかったので、下の声部を定旋律としました');
+  const un=res.warnings.filter(x=>x.code==='unsupported');if(un.length)notes.push(`読み込まなかった要素があります(${un.map(x=>x.element).join('・')})`);
+  toast(`MusicXML を読み込みました(${res.ed==='tonal'?'調性版 · '+T.label(curTask()):'厳格版'} · ${SPECIES[d.sp].name})。${notes.length?notes.join('。')+'。':''}「元に戻す」で、この課題の読み込む前の書きかけに戻れます。`);
+}
+function mxBox(){
+  if(!mx.mode)return '';
+  let h=`<div class="mxbox"><h2>MusicXML<span>MuseScore などの楽譜ソフトとの受け渡し</span></h2><div class="btnrow"><button class="btn${mx.mode==='export'?' primary':''}" type="button" id="mxExp">書き出す</button><button class="btn${mx.mode==='import'?' primary':''}" type="button" id="mxImp">読み込む…</button></div>`;
+  if(mx.mode==='export')h+=`<p class="muted">${mx.msg}</p><label class="mini" for="mxXml">MusicXML(.musicxml)</label><textarea id="mxXml" readonly>${esc(mx.xml)}</textarea><div class="btnrow"><button class="btn" type="button" data-mxcopy="mxXml">コピー</button></div>
+    <label class="mini" for="mxInfo">課題の情報(.gradus.json。版・類・課題。MusicXML と一緒に渡すと、読み込むときに類を聞かれません)</label><textarea id="mxInfo" readonly>${esc(mx.info)}</textarea><div class="btnrow"><button class="btn" type="button" data-mxcopy="mxInfo">コピー</button></div>`;
+  if(mx.mode==='import'){
+    h+=`<p class="muted">MusicXML(.musicxml)と、あれば課題の情報(.gradus.json)を選ぶか、テキストを貼り付けてください。和音(コード名)のある楽譜は調性版、無い楽譜は厳格版として開きます。今の書きかけは下書きとして残ります。</p>
+    <input type="file" id="mxFile" multiple accept=".musicxml,.xml,.json,application/json,application/vnd.recordare.musicxml+xml">
+    <label class="mini" for="mxInXml">MusicXML</label><textarea id="mxInXml" placeholder="ここに貼り付け">${esc(mx.inXml)}</textarea>
+    <label class="mini" for="mxInInfo">課題の情報(任意)</label><textarea id="mxInInfo" placeholder="ここに貼り付け(無くてもよい)">${esc(mx.inInfo)}</textarea>
+    <div class="btnrow"><button class="btn primary" type="button" id="mxGo">読み込む</button></div>`;
+    if(mx.msg)h+=`<p class="muted">${mx.msg}</p>`;
+    if(mx.choice)h+='<div class="btnrow">'+mx.choice.candidates.map((k,i)=>`<button class="btn${i===0?' primary':''}" type="button" data-mxsp="${k}">${SPECIES[k].name}(${SPECIES[k].ratio})として読む</button>`).join('')+'</div>';
+  }
+  return h+'</div>';
+}
+
 /* 別の版で判定し直す(DESIGN 4.4)。調性 → 厳格はバスを定旋律として厳格版の analyze、厳格 → 調性は和音と調の規則を除いて tonal-2v。
  * 判定の基準(levels)は、もう一方の版に保存してあるもの。今の版の指摘と同じ規則 id・位置の指摘が無いものに「その版だけ」の印 */
 let crossCache=null;
@@ -1354,6 +1412,12 @@ $('#panel').addEventListener('click',e=>{
   const id=e.target.id;
   if(id==='saveBtn')saveAnswer();
   else if(id==='crossBtn'){state.cross=!state.cross;render();}
+  else if(id==='mxBtn'){if(mx.mode){mx.mode=null;mx.choice=null;mx.msg='';render();}else mxExport();}
+  else if(id==='mxExp')mxExport();
+  else if(id==='mxImp'){mx.mode='import';mx.msg='';mx.choice=null;render();}
+  else if(id==='mxGo'){mx.inXml=$('#mxInXml').value;mx.inInfo=$('#mxInInfo').value;if(!mx.inXml.trim()){mx.msg='読み込む MusicXML がありません。';render();return;}mxImport();}
+  else if(e.target.dataset.mxsp){mxImport(+e.target.dataset.mxsp);}
+  else if(e.target.dataset.mxcopy){const ta=$('#'+e.target.dataset.mxcopy);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(()=>toast('コピーしました。'),()=>{ta.select();});else ta.select();}
   else if(id==='checkBtn'){state.checkedSig=sig();render();}
   else if(id==='cmpPlay'&&state.compare)playAll(valsOf(curS,state.compare.cp));
   else if(id==='cmpMine')playAll();
@@ -1378,10 +1442,16 @@ $('#panel').addEventListener('click',e=>{
   else if(id==='wipe'){if(pendingDel!=='*'){armDelete('*');return;}store.history=[];store.stats={};store.drillStats={};persist();pendingDel=null;toast('記録(保存した解答・よく間違える規則・ドリルの成績)を消去しました。');}
 });
 $('#panel').addEventListener('change',e=>{
+  if(e.target.id==='mxFile'&&e.target.files){
+    // 中身が { で始まるものは課題の情報、ほかは MusicXML として読む
+    const fs=[...e.target.files];let left=fs.length;
+    fs.forEach(f=>{const fr=new FileReader();fr.onload=()=>{const t=String(fr.result||'');if(t.trim().startsWith('{'))mx.inInfo=t;else mx.inXml=t;
+      if(--left===0){mx.msg='ファイルを読み込みました。「読み込む」を押してください。';mx.choice=null;render();}};fr.readAsText(f);});
+    return;}
   if(e.target.id!=='imFile'||!e.target.files||!e.target.files[0])return;
   const fr=new FileReader();fr.onload=()=>{ioText=String(fr.result||'');ioMsg='ファイルを読み込みました。内容を確かめてから「読み込んで置き換える」を押してください。';render();};fr.readAsText(e.target.files[0]);
 });
-$('#panel').addEventListener('input',e=>{if(e.target.id==='imText')ioText=e.target.value;});
+$('#panel').addEventListener('input',e=>{if(e.target.id==='imText')ioText=e.target.value;if(e.target.id==='mxInXml')mx.inXml=e.target.value;if(e.target.id==='mxInInfo')mx.inInfo=e.target.value;});
 $('#drillList').addEventListener('click',e=>{const b=e.target.closest('[data-drill]');if(!b)return;drill.streak=0;newDrill(b.dataset.drill);});
 $('#drPlay').addEventListener('click',playSnippet);
 $('#histView').addEventListener('click',e=>{

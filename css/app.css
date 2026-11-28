@@ -264,6 +264,9 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .legend .lg-text{display:inline}   /* 凡例の span は inline-flex。文の中の「非」で列に割れないように */
 /* 別の版で判定(DESIGN 4.4): その版だけで出る指摘の印 */
 .onlyed{display:inline-block;margin-left:6px;padding:0 6px;border-radius:5px;font-size:11px;background:var(--surface);border:1px solid var(--hair);color:var(--muted)}
+.mxbox{margin-top:14px;padding-top:4px;border-top:1px dashed var(--hair)}
+.mxbox textarea{width:100%;min-height:90px;font-family:"IBM Plex Mono",monospace;font-size:11px}
+.mxbox .mini{display:block;margin-top:8px}
 .crossbox{margin-top:14px;padding-top:4px;border-top:1px dashed var(--hair)}
 .edrow{display:flex;align-items:center;gap:8px;margin-top:6px}
 .edrow .seg button{padding:4px 12px;min-height:28px}
