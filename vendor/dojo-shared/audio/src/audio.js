@@ -17,7 +17,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (D) {
   'use strict';
 
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   const DEFAULTS = {
     base: '',                          // URL of the audio/ directory, ending in '/' (e.g. 'vendor/dojo-shared/audio/')
     sf2: 'assets/dojo-basic-1.sf2',    // relative to base; numbered: see audio/docs/DESIGN.md 2.5
@@ -87,7 +87,8 @@
   function create(options) {
     const o = Object.assign({}, DEFAULTS, options || {});
     const listeners = new Set();
-    let ctx = null, master = null, planner = null, engine = null, osc = null, node = null;
+    let ctx = null, master = null, planner = null, engine = null, osc = null, node = null, synthEng = null;
+    const router = D.createRouter();   // synthesised parts (slot 2) go to synthEng, the rest to engine
     let timer = null, unlocking = null, loadedResolve, reqId = 1;
     const waiting = new Map();   // worklet request id -> {resolve, reject}
     const player = { state: 'idle', reason: null, onstate: null };
@@ -98,7 +99,12 @@
       if (typeof player.onstate === 'function') player.onstate(s, player.reason);
       if (s === 'sf2' || s === 'osc' || s === 'silent') loadedResolve(s);
     }
-    function send(msgs) { if (msgs.length && engine) engine.post(msgs); }
+    function send(msgs) {
+      if (!msgs.length) return;
+      const r = router.route(msgs);
+      if (r.synth.length && synthEng) synthEng.post(r.synth);
+      if (r.other.length && engine) engine.post(r.other);
+    }
     function pump() { if (planner) send(planner.pump(ctx.currentTime)); }
     function needCtx() { if (!ctx) throw new Error('DojoAudio: call unlock() first (in a click or key handler)'); }
     function ask(msg, transfer) {
@@ -174,6 +180,8 @@
         planner = D.createPlanner({ sampleRate: ctx.sampleRate, lookahead: o.lookahead, release: o.release });
         for (const [name, cfg] of Object.entries(o.parts)) planner.setPart(name, cfg);
         osc = o.fallback === 'osc' ? D.createOscEngine(ctx, master) : { kind: 'none', post() {} };
+        // Synthesised timbres always play on oscillators, from the first note, SoundFont or not.
+        synthEng = osc.kind === 'osc' ? osc : D.createOscEngine(ctx, master);
         engine = osc;
         send(planner.resetChannels());
         timer = setInterval(pump, o.interval * 1000);
@@ -219,7 +227,9 @@
       if (!planner) return;
       const msgs = planner.stop(part == null ? null : part, !!(opt && opt.hard));
       send(msgs);
-      if (osc && engine !== osc) osc.post(msgs);   // notes started before the switch may still ring there
+      // Notes started on the oscillators before the switch to the SoundFont may still ring there.
+      if (osc && engine !== osc && osc !== synthEng) osc.post(msgs);
+      else if (osc && engine !== osc) osc.post(msgs.filter((m) => !router.isSynth(m[2])));
     };
     player.setVolume = function (v) { o.volume = v; if (master) master.gain.setTargetAtTime(v, ctx.currentTime, 0.02); };
     player.now = function () { return ctx ? ctx.currentTime : 0; };
@@ -243,9 +253,11 @@
       return cancel;
     };
     /* stats() → Promise: the worklet's counters (late and dropped events, voices). */
+    // synthVoices: notes sounding on the synthesised timbres (audio 0.3.0), which the worklet does not count.
     player.stats = function () {
-      if (!node || player.state !== 'sf2') return Promise.resolve({ engine: engine ? engine.kind : null, voices: osc ? osc.voices() : 0 });
-      return ask({ type: 'stats' }).then((s) => Object.assign({ engine: 'sf2' }, s));
+      const sv = synthEng && synthEng.voices ? synthEng.voices() : 0;
+      if (!node || player.state !== 'sf2') return Promise.resolve({ engine: engine ? engine.kind : null, voices: osc ? osc.voices() : 0, synthVoices: sv });
+      return ask({ type: 'stats' }).then((s) => Object.assign({ engine: 'sf2', synthVoices: sv }, s));
     };
     player.context = function () { return ctx; };
     player.close = function () {

@@ -1,6 +1,6 @@
 // Gradus 対位法ドリル — service worker
 // アプリを更新したら CACHE の番号を上げてください。古いキャッシュは自動で削除されます。
-const CACHE = 'gradus-v30';
+const CACHE = 'gradus-v31';
 const FONT_CACHE = 'gradus-fonts';
 // The SoundFont and synth.wasm (several MB) live in their own cache, so raising CACHE does not fetch
 // them again. They are cached the first time sound is played, not at install. When their content

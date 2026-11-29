@@ -5,6 +5,8 @@
  * care which engine plays: program changes pick one of a few simple timbres, CC7/CC10 set volume
  * and pan, RPN fine tune shifts the pitch (so cents work here too), and drum channels make short
  * noise and sine hits.
+ * It is also the engine for the synthesised timbres (audio 0.3.0): channels set to slot 2 play one
+ * of SYNTH_TABLES, whether or not the SoundFont is in use (audio.js routes them here).
  */
 (function (root, factory) {
   const ns = factory();
@@ -24,9 +26,24 @@
     return { amps: [1, 0.42, 0.2, 0.1, 0.055, 0.025, 0.012], decay: 1.2, sustain: 0.18, release: 0.25 };   // piano and the rest
   }
 
+  /* Harmonic tables of the synthesised timbres, in schedule.js's SYNTHS order. They are the
+   * harmony app's (harmony-dojo singing.html organWave and softWave; the same tables the author
+   * listened to in overview/experiments/timbre-compare). The harmony app's `boost` (raising the
+   * harmonic that beats, per interval) is left out: it depends on the interval being practised.
+   * level: a gain so a note peaks about as high as the SoundFont church organ at the same velocity
+   * (a PeriodicWave is normalised to peak 1; rendered through synth-1.wasm at velocity 0.8, the
+   * church organ of dojo-organ-1.sf2 peaked at 1.59-1.70 times this engine's level for C3, C4, C5).
+   * The author balances them by ear on the demo page. */
+  const SYNTH_TABLES = [
+    { name: 'ha-organ', N: 16, amp: (n) => ({ 1: 1, 2: 0.55, 3: 0.32, 4: 0.26, 5: 0.1, 6: 0.1, 8: 0.09 }[n] ?? (n <= 12 ? 0.25 / (n * n) : 0)), attack: 0.03, release: 0.08, level: 1.6 },
+    { name: 'ha-soft', N: 10, amp: (n) => ({ 1: 1, 2: 0.38, 3: 0.17, 4: 0.08 }[n] ?? 0.4 / (n * n * n)), attack: 0.04, release: 0.15, level: 1.6 },
+  ];
+  const tableAmps = (t) => Array.from({ length: t.N }, (_, i) => t.amp(i + 1));
+  const SYNTH_SLOT = 2;
+
   function createOscEngine(ctx, out) {
     const ch = [];   // per channel: { program, drums, gain, pan, rpn, data, cents }
-    const chan = (c) => ch[c] || (ch[c] = { program: 0, drums: false, gain: 1, pan: 0, rpn: 0x3fff, data: 8192, cents: 0 });
+    const chan = (c) => ch[c] || (ch[c] = { program: 0, drums: false, slot: 0, gain: 1, pan: 0, rpn: 0x3fff, data: 8192, cents: 0 });
     let voices = [];   // { c, key, start, nodes, gain, released }
     const waves = new Map();
     let noise = null;
@@ -79,6 +96,17 @@
         voices.push({ c: cn, key, start: t, nodes, gain: g, released: true, endAt: t + 0.3 });
         return;
       }
+      if (c.slot === SYNTH_SLOT && SYNTH_TABLES[c.program]) {
+        // A sustained synthesised timbre: steady level until the note-off, no decay.
+        const tb = SYNTH_TABLES[c.program], o = ctx.createOscillator(), lv = level * tb.level;
+        o.setPeriodicWave(wave(tableAmps(tb)));
+        o.frequency.setValueAtTime(440 * Math.pow(2, (key - 69 + c.cents / 100) / 12), t);
+        o.connect(g); o.start(t);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(lv, t + tb.attack);
+        voices.push({ c: cn, key, start: t, nodes: [o], gain: g, release: tb.release, released: false });
+        return;
+      }
       const fam = family(c.program), o = ctx.createOscillator();
       o.setPeriodicWave(wave(fam.amps));
       o.frequency.setValueAtTime(440 * Math.pow(2, (key - 69 + c.cents / 100) / 12), t);
@@ -97,10 +125,23 @@
       v.gain.gain.setTargetAtTime(0, at, v.release / 3);
       v.nodes.forEach((x) => x.stop(at + v.release * 2));
     }
+    // Silence a voice that already has its note-off scheduled (every scheduled note does): ramp
+    // its gain down from t again. Its oscillator keeps its scheduled stop; calling stop() twice throws.
+    function releaseNow(v, t) {
+      if (!v.released) return release(v, t);
+      if (v.endAt != null && v.endAt <= t) return;
+      const at = Math.max(t, v.start + 0.02);
+      v.gain.gain.cancelScheduledValues(at);
+      v.gain.gain.setTargetAtTime(0, at, v.release / 3);
+      v.endAt = Math.min(v.endAt == null ? Infinity : v.endAt, at + v.release);
+    }
     function cut(v) {
-      try { v.nodes.forEach((x) => x.stop()); } catch (e) { /* already stopped */ }
+      const now = ctx.currentTime;
+      // The gain goes to 0 too: stop() throws on a node whose stop is already scheduled.
+      try { v.gain.gain.cancelScheduledValues(now); v.gain.gain.setValueAtTime(0, now); } catch (e) { /* ignore */ }
+      v.nodes.forEach((x) => { try { x.stop(); } catch (e) { /* already stopped */ } });
       v.released = true;
-      v.endAt = Math.min(v.endAt == null ? Infinity : v.endAt, ctx.currentTime);
+      v.endAt = Math.min(v.endAt == null ? Infinity : v.endAt, now);
     }
     function prune() {
       const now = ctx.currentTime;
@@ -115,7 +156,8 @@
         const v = voices.find((x) => x.c === cn && x.key === d1 && !x.released);
         if (v) release(v, t);
       } else if (type === EV.PROGRAM) { c.program = d1; c.drums = !!d2; }
-      else if (type === EV.ALL_NOTES_OFF) voices.filter((v) => v.c === cn).forEach((v) => release(v, t));
+      else if (type === EV.SET_SLOT) c.slot = d1;
+      else if (type === EV.ALL_NOTES_OFF) voices.filter((v) => v.c === cn).forEach((v) => releaseNow(v, t));
       else if (type === EV.CLEAR_PENDING) {
         const now = ctx.currentTime;
         voices.filter((v) => (d1 === 255 || v.c === d1) && v.start > now).forEach(cut);
@@ -141,5 +183,5 @@
     };
   }
 
-  return { createOscEngine };
+  return { createOscEngine, SYNTH_TABLES, synthAmps: (name) => { const t = SYNTH_TABLES.find((x) => x.name === name); return t ? tableAmps(t) : null; } };
 });

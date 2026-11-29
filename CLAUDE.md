@@ -118,7 +118,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## 音源(dojo-shared audio)
 
-- 使っている版: **audio 0.2.0**(`vendor/dojo-shared/audio/VERSION`)。設計は親フォルダの `dojo-shared/audio/docs/DESIGN.md`。
+- 使っている版: **audio 0.3.0**(`vendor/dojo-shared/audio/VERSION`)。設計は親フォルダの `dojo-shared/audio/docs/DESIGN.md`。
 - `app.js` の `player`(`DojoAudio.create`。パート `cf`・`cp` はピアノで定位 −0.3・+0.3)。音を出す操作の中で `ensureAudio()`(= `player.unlock()`)を呼ぶ。鳴らす前に `stopAll()`(= `player.stop()`)、列は `GP` で作って `player.schedule(列, 時刻)`。再生位置の表示と再生の終わりは `player.at`。
 - SoundFont を使えないとき(`file://`・Claude上のページ・初めての読み込みの間)は `DojoAudio` の発振器で鳴る。読み込みの間に始めた再生は、その時点で送った音が発振器で鳴り、続きは SoundFont になる。
 - 起動の1.5秒後に `player.prefetch()` で SoundFont と wasm を先に読む(データ節約と `file://` では読まない)。素材のファイル名は番号付き(`synth-1.wasm`・`dojo-basic-1.sf2`。中身が変わったら番号が上がる)。

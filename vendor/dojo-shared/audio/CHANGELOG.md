@@ -2,6 +2,16 @@
 
 音の部品(`DojoAudio`)。版番号の上げ方は `../CLAUDE.md`。タグは `audio-v<版>`(例 `audio-v0.1.0`)。
 
+## 0.3.0(2026-11-29)
+QUEUE T59(D51 を改めた決定)。
+- **合成の音色**: パートに `synth: 'ha-organ' | 'ha-soft'` を書くと、SoundFont ではなく発振器で、ハモリ道場のオルガン・やわらかの倍音の表の音を鳴らす(ファイル不要。SoundFont の読み込みを待たずに鳴る)。予約・`noteOn`/`noteOff`・`cents`・止める・音量は SoundFont のパートと同じに使える(DESIGN 2.9)。`schedule.js` に `SYNTHS`・`SYNTH_SLOT`・`createRouter`、`osc.js` に `SYNTH_TABLES`・`synthAmps`、`player.stats()` に `synthVoices`
+- **追加のセット**: `assets/dojo-organ-1.sf2`(672,576 バイト。チャーチオルガン 0:19 だけ)を足し、`assets/dojo-organ-flute-1.sf2` を消した(フルートをやめた。作者の了承 2026-11-29)
+- **直した**: 発振器(`file://`・読み込み中の代わりの音と、合成の音色)で、途中で止める(`stop`)と、予約の長さの終わりまで鳴り続けていた。止めるときは、note off が先に決まっている音も今から消す。その場で切る(CC120・予約消し)ときは音量も 0 にする(2回目の `stop()` は例外になって音が止まらないことがあったため)
+- 確かめ用のページの音色を、チャーチオルガン・ハモリ道場のオルガン・やわらか・ピアノに。「音量を比べる」を足した
+- テスト: `test/synth.test.js`(倍音の表、`cents` の高さが 0.1 セント以内、伸びる音、止める、振り分け)、`schedule.test.js` に合成のパートと振り分け
+
+アプリ側の移し方: `src/`・`assets/` を写し直す。**VL**(`dojo-organ-flute-1.sf2` を読んでいる): 古いファイルを消して `dojo-organ-1.sf2` を置き、`create({extra: 'assets/dojo-organ-1.sf2'})` に。フルート(`{program: 73, slot: 1}`)は追加のセットに無くなったので、音色の選択から外す(QUEUE T60)。合成の音色は `setPart(name, {synth: 'ha-organ'})` で。**GR・VO**: 基本のセットだけなので、`src/` を写し直すだけ(止めたときに発振器の音が残る不具合が直る)。sw.js で `assets/` をキャッシュしているアプリは、名前の変わったファイル(VL の追加のセット)を見直す。
+
 ## 0.2.0(2026-11-29)
 QUEUE T51(作者の希望、D51)。
 - **先に読む**: `DojoAudio.prefetch(opts, env?)` と `player.prefetch()`。AudioContext を作らずに wasm・SF2(`extra` も)を fetch してためておき、後の `unlock()` はそれを使う(読み直さない)。利用者の操作は要らない。データ節約の設定(`saveData`)が有効なときと `file://` では読まない。読み終わる前に `unlock()` されたら、今までどおり読み終わるまで発振器(DESIGN 2.5)
@@ -37,4 +47,7 @@ QUEUE T51(作者の希望、D51)。
 
 | アプリ | 取り込んだ版 | 確認手順 |
 |---|---|---|
-| GR(gradus-dojo、dev。T50) | 0.1.1 | `node test/playback.test.js`(音の列と予約の時刻)。ブラウザ(http://localhost)で再生・止める・1音(Enter)・最後まで再生・「学ぶ」の「聴く」、sw.js を登録してオフラインで開き直しても SoundFont で鳴ること、`file://` で発振器になること。手順は gradus-dojo の `CLAUDE.md`「音源」 |
+| GR(gradus-dojo、dev。T50・T53) | 0.2.0 | `node test/playback.test.js`(音の列と予約の時刻)。ブラウザ(http://localhost)で再生・止める・1音(Enter)・最後まで再生・「学ぶ」の「聴く」、起動のあと何も押さなくても SoundFont と wasm が先に読まれること(データ節約では読まれないこと)、sw.js を登録してオフラインで開き直しても SoundFont で鳴ること(古い名前が `<app>-audio` から消えること)、`file://` で発振器になること。手順は gradus-dojo の `CLAUDE.md`「音源」 |
+| RH(reharm-dojo、dev、2026-11-29。T56) | 0.2.0(基本のセットだけ) | `node --test test/playback.test.mjs`(音の列が、発振器の時代の `tone()` の呼び出しの記録と同じ時刻・音高・長さ・強さ)。ブラウザ(http://localhost)で7つの伴奏スタイルの再生・くり返し・止める・テンポとメロディの割合の変更が、エラー無し・`stats()` の late・dropped が 0。初めて開いて待つと先に読まれること。手順は reharm-dojo の `CLAUDE.md`「音源」 |
+| VL(voice-leading-dojo、dev。T54・T60) | 0.3.0(追加のセット `dojo-organ-1.sf2` も。2026-11-29 に 0.2.0 から) | `node --test`(`test/playback.test.mjs`: 純正律の各音の高さが発振器のころと 0.1 セント以内、時刻と長さが同じ。`baseline/examples.json` は変わらない)。ブラウザ(http://localhost)で全体の再生・1和音・聴き比べ(平均律 → 純正律の文言が音に合わせて変わる)・止める・入力した音・音色の切り替え(オルガン・フルート・ピアノ、保存)、起動の 1.5 秒後に先に読むこと、コンソールエラー無し。T60 で: 4つの音色(チャーチオルガン・ピアノ・ハモリ道場のオルガン・やわらか)それぞれで、純正律の各音が発振器のころと 0.1 セント以内(予約の部品と、合成の2つは発振器まで)。ブラウザで4つの音色の再生・聴き比べ、保存の `flute` がオルガンになること |
+| VO(voicing-dojo、dev。T57) | 0.2.0(基本のセット) | `node --test`(`test/harness.mjs` は DojoAudio のスタブ。予約した音を `[パート, MIDI 番号, 長さ, 時刻]` で残す)。ブラウザ(http://localhost)で通しプレイ(カノン進行の全12調・96和音を外さずに結果の画面まで)、SoundFont で鳴る・間に合わなかった予約 0、CDN へのつなぎ無し、`file://` で発振器、コンソールエラー無し |

@@ -27,6 +27,11 @@
   'use strict';
 
   const EV = { NOTE_OFF: 0, NOTE_ON: 1, CC: 2, ALL_NOTES_OFF: 3, PROGRAM: 4, CLEAR_PENDING: 5, SET_SLOT: 6 };
+  // Synthesised timbres (audio 0.3.0): a part with {synth} plays on the oscillator engine instead of
+  // a SoundFont. Its channels get slot SYNTH_SLOT and the synth's index as the program, so the player
+  // can route them (createRouter) and osc.js picks the harmonic table. Tables live in osc.js.
+  const SYNTHS = ['ha-organ', 'ha-soft'];
+  const SYNTH_SLOT = 2;
   const ALL_CHANNELS = 255;
   const PART_CHANNELS = 16, TUNING_FIRST = 16, CHANNELS = 64;
   // Below this a cents offset is treated as none (1/8192 semitone is the RPN step, ~0.012 cents).
@@ -50,9 +55,33 @@
 
   function normPart(cfg) {
     const c = Object.assign({ program: 0, drums: false, volume: 1, pan: 0, slot: 0 }, cfg || {});
+    if (c.synth != null) {
+      check(SYNTHS.includes(c.synth), `synth must be one of ${SYNTHS.join(', ')} (got ${c.synth})`);
+      return Object.assign(c, { slot: SYNTH_SLOT, program: SYNTHS.indexOf(c.synth), drums: false });
+    }
     check(Number.isInteger(c.program) && c.program >= 0 && c.program < 128, `program must be 0..127 (got ${c.program})`);
     check(c.slot === 0 || c.slot === 1, `slot must be 0 or 1 (got ${c.slot})`);
     return c;
+  }
+
+  /* createRouter() → { route(msgs) → { synth, other } }
+   * Splits messages between the oscillator engine (channels set to SYNTH_SLOT) and the SoundFont
+   * engine (the rest), remembering each channel's slot from the SET_SLOT messages it has seen, in
+   * order. A CLEAR_PENDING for all channels goes to both. */
+  function createRouter() {
+    const synthCh = new Set();
+    return {
+      route(msgs) {
+        const synth = [], other = [];
+        for (const m of msgs) {
+          if (m[1] === EV.SET_SLOT) { if (m[3] === SYNTH_SLOT) synthCh.add(m[2]); else synthCh.delete(m[2]); }
+          if (m[1] === EV.CLEAR_PENDING && m[2] === ALL_CHANNELS) { synth.push(m); other.push(m); continue; }
+          (synthCh.has(m[2]) ? synth : other).push(m);
+        }
+        return { synth, other };
+      },
+      isSynth: (ch) => synthCh.has(ch),
+    };
   }
   // The messages that make channel `ch` sound like part config `c`.
   function setupMsgs(frame, ch, c) {
@@ -200,5 +229,5 @@
     };
   }
 
-  return { EV, CHANNELS, PART_CHANNELS, TUNING_FIRST, fineTuneValue, createPlanner };
+  return { EV, CHANNELS, PART_CHANNELS, TUNING_FIRST, SYNTHS, SYNTH_SLOT, fineTuneValue, createPlanner, createRouter };
 });
