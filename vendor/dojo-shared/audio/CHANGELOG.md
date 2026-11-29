@@ -2,6 +2,12 @@
 
 音の部品(`DojoAudio`)。版番号の上げ方は `../CLAUDE.md`。タグは `audio-v<版>`(例 `audio-v0.1.0`)。
 
+## 0.1.1(2026-11-29)
+- 直した: `stop()` のすぐ後に `schedule()` すると(同じクリックの中で「止めてから鳴らす」)、新しく予約した音が鳴らないことがあった。`stop` の「予約を消す」(CLEAR_PENDING、時刻 0)が、worklet の次の描く区切りまで待ってから働き、その間に届いた新しい予約まで消していた。`synth.c` の `dojo_push` で、時刻 0 の CLEAR_PENDING は届いたときにすぐ予約を消すようにした(`assets/synth.wasm` を作り直した)。QUEUE T50 で GR に載せ替えたときに見つけた(Playwright で、1音を鳴らすと鳴らないことがあった)
+- テストを1件足した(`test/wasm.test.js`: stop と新しい予約が同じ区切りの中で届いても、新しい音が自分の時刻に鳴る。0.1.0 の wasm では落ちる)
+- 関数の形・音の列の形は変わらない。アプリの側の移し方: `src/`・`assets/` を写し直すだけ。ただし `synth.wasm` は中身が変わったのにファイル名が同じなので、sw.js で `assets/` をキャッシュ優先にしているアプリは、古い wasm がキャッシュに残る(下の注意)
+- 注意: DESIGN 2.5 は「中身が変わるときはファイル名を変える」としているが、今回は名前を変えていない(取り込み済みのアプリは GR だけで、GR は 0.1.1 から取り込むため)。次に wasm・SF2 を変えるときは名前に番号を付ける
+
 ## 0.1.0(2026-11-29)
 最初の版(QUEUE T47。設計は `docs/DESIGN.md`、決定は D44〜D46)。
 - `DojoAudio.create(opts)` → player: `unlock`・`loaded`・`state`/`onstate`・`setPart`・`schedule(events, at)`・`noteOn`/`noteOff`・`stop`・`setVolume`・`now`・`latency`・`at`・`stats`・`context`・`close`。音の列は `{t, midi, dur, vel?, part, cents?}`(秒)。
