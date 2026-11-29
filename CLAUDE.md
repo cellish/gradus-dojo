@@ -37,7 +37,7 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 ## ファイル構成
 
 スクリプトは `<script src>` で順に読み込む普通のスクリプトで、モジュール(import/export)ではない。
-`index.html` の読み込み順が依存関係: `vendor/vexflow-bravura.js` → 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/playback.js` → 音源(`vendor/dojo-shared/audio/` の `src/schedule.js` → `src/osc.js` → `src/audio.js`。`src/worklet.js` は音源が読む) → `js/app.js`。
+`index.html` の読み込み順が依存関係: 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → 浄書の部品(`vendor/dojo-shared/engrave/` の `vendor/vexflow-bravura.js` → `src/geo.js` → `src/engrave.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/playback.js` → 音源(`vendor/dojo-shared/audio/` の `src/schedule.js` → `src/osc.js` → `src/audio.js`。`src/worklet.js` は音源が読む) → `js/app.js`。
 
 | ファイル | 中身 |
 |---|---|
@@ -47,13 +47,14 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 | `js/drills.js` | ドリルの出題(純粋)。`GD.make(id)`、`DRILLS`。判定は engine をそのまま使い、規則を二重に書かない。 |
 | `js/lessons.js` | 「学ぶ」タブの教材(純粋)。`GL.LESSONS`(解説・模範例・悪い例・誘導付き課題)、`build`(譜例を組み立てる)。模範例の出典と書き起こしは `docs/FUX-EXAMPLES.md`。 |
 | `js/worker.js` | `engine.js`・`drills.js` を読み込み、重い計算(solve・genCF・question・cfSolvable・drill)を別スレッドで行う。 |
-| `js/score.js` | 楽譜の浄書(VexFlow 5)。`GScore.engrave(model)` が SVG の中身と座標 `geo` を返す。 |
+| `js/score.js` | 浄書の部品 `DojoEngrave` への受け渡し(段階6、T52)。`GScore.engrave(score, o)` が、楽譜データ(`toScore`。抜粋は `snippetScore`)に GR の音部記号(`pickClef`。D50)を書き、GR の描き方の opts で `DojoEngrave.engrave` を呼んで、SVG の中身・`geo` と、重ね描きがよく使う値(`slotX`・`slotL/R`(`cells`)・`cfX`・段 `cp`・`cf` など)を返す。 |
 | `js/playback.js` | 再生する音の列(純粋)。`GP.piece`(練習の全体・ドリルと「学ぶ」の抜粋。再生位置の印 `marks` と終わり `end` も)・`dyad`(1音)・`cols`(指摘の位置を順に)が `DojoAudio` の形 `{t, midi, dur, part}`(秒。パート `cf`・`cp`)を返す。 |
 | `js/app.js` | 画面・操作・保存(localStorage)・音(`DojoAudio` の player に `GP` の列を渡す)・MIDI。`state`、`render`、各パネルの描画、イベント。版(`state.edition`: `strict`|`tonal`)で、判定 `judgeNow`(engine / tonal の `analyze`)・下書き `drafts()`・記録 `hist()`・集計 `stats()` を切り替える。調性版は「練習」「記録」だけ。版は URL の `?ed=tonal`・`#ed=tonal` でも選べる。 |
 | `css/app.css` | 見た目。色はすべて `:root` のトークン(ライト)と `prefers-color-scheme: dark` / `[data-theme]` の上書き。 |
-| `vendor/` | VexFlow 5.0.0(リハモ道場と同じファイル。編集しない)とライセンス文。 |
+| `vendor/` | 共有部品のコピー(下の3行)と、VexFlow・Bravura・Academico のライセンス文(VexFlow 本体は `vendor/dojo-shared/engrave/vendor/` に移った)。 |
 | `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
 | `vendor/dojo-shared/audio/` | 道場シリーズの共通の音源 `DojoAudio` のコピー(下の「音源」)。**編集しない。** |
+| `vendor/dojo-shared/engrave/` | 道場シリーズの浄書の部品 `DojoEngrave` のコピー(engrave 0.1.0。VexFlow 5.0.0 を `vendor/` に含む)。**編集しない。** 直すときは dojo-shared で直して版を上げ、写し直す。写し直したら dojo-shared の `engrave/tools/parity/` の GR の比較と、前後のスクリーンショットの比較(`overview/tools/pixdiff.py`)を走らせる。 |
 | `THIRD_PARTY_NOTICES.md` | 同梱・利用している他者の著作物。ライブラリやフォントを足したらここにも書く。 |
 | `test/engine.test.js` | 計算部のテスト。`node test/engine.test.js`。 |
 | `test/exchange.test.js` | MusicXML の書き出し・読み込みのテスト。`node test/exchange.test.js`。 |
@@ -94,7 +95,7 @@ localStorage キー `gradus-v3`、構造 `{drafts, prefs, history, stats, cfs, c
 `task(type, args, chan)` が Promise を返す(`solve`・`genCF`・`question`・`cfSolvable`・`drill`)。`chan`(`'drill'`・`'review'`)を付けると、同じ `chan` の古い依頼は Worker ごと打ち切られ、reject される(呼ぶ側は try/catch で受ける)。Worker が作れない環境では本体スレッドで同じ関数を実行する。新しい重い処理は `worker.js` の `TASKS` と `app.js` の `runLocal` の両方に足す。
 
 **7. 楽譜。**
-音符・臨時記号・休符・タイ・音部記号は VexFlow が置く。選択枠、誤り/注意の色、音程と進行の行、平行線、最高音の印、候補の点、解答例の重ね表示は、`geo`(各スロットの x、枠の左右、各段の第5線の y と音)から app.js が描く。
+音符・臨時記号・休符・タイ・音部記号は浄書の部品 `DojoEngrave`(VexFlow)が置く(`js/score.js` が受け渡す)。選択枠、誤り/注意の色、音程と進行の行、平行線、最高音の印、候補の点、解答例の重ね表示は、`engrave` の返す座標(各音の x、枠の左右 `DojoEngrave.cells`、段の第5線の y と音 `yOf`・`stepAt`)から app.js が描く。
 `.vfw text{font-family:Bravura,Academico}` は必須(これがないと符頭が文字化けする)。
 楽譜が横にはみ出すときは、画面の幅にかかわらず小節の縮小図を出し、選んだ音を追う(`staffOverflows`)。再生中は楽譜を描き直さず、再生位置の枠 `#playMark` だけを `markPlaying` で動かす。
 VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替わる。この経路は壊さない範囲で放置してよい(新機能で対応しなくてよい)。

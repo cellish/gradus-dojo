@@ -392,7 +392,7 @@ function drawStaffLegacy(r){
     s+=`<text class="mot m-${m}" x="${LEFT+S[i].m*MW}" y="${ny+32}" text-anchor="middle" dominant-baseline="central">${ML[m]}</text>`;}
   svg.innerHTML=s;
 }
-/* ---- VexFlow による楽譜(score.js)と、その座標に重ねる表示 ---- */
+/* ---- 浄書の部品(DojoEngrave。score.js が受け渡す)による楽譜と、その座標に重ねる表示 ---- */
 const VF_MW={1:64,2:104,3:120,4:104,5:120};  // 小節の音符の幅。11小節ほどが、幅いっぱいの楽譜(倍率 0.75〜1)に収まるようにしてある
 const VF_SC=1.2;  // VexFlow の譜表(線の間隔10)を画面で少し大きく
 // The zoom select multiplies this for the main staff only (100% = the size used so far); snippets keep VF_SC.
@@ -411,18 +411,20 @@ function syncZoomSel(){const sel=$('#zoomSel');if(!sel)return;const cap=matchMed
   for(const o of sel.options){const big=+o.value>NARROW_MAX;o.hidden=cap&&big;o.disabled=cap&&big;}
   sel.value=String(effZoom());}
 let geo=null;
-const useVF=()=>!!(window.GScore&&GScore.ready());
+const useVF=()=>!!(window.GScore&&GScore.ready());   // VexFlow とフォントが使えるか(DojoEngrave.ready)
 function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
-function vfModel(V){
+// 練習の楽譜: 今の解答を楽譜データ(toScore。調性版は声部 S・B)にして、浄書の部品に渡す
+function engraveMain(){
+  const g={sp:state.sp,cp:state.cp,rhythm:state.rhythm,ties:state.ties};
   // 調性版: ソプラノはバスから離れて書くので、音部記号はソプラノの音域(C4〜G5)から選ぶ。上に和音記号の行をとる
-  const tz=tonal()?{cpSS:[N('E4').s,N('C5').s,N('G5').s],topPad:18}:{};
-  return {...tz,cf:cf(),slots:curS.map(s=>({m:s.m,b:s.b,dur:s.dur,rest:!!s.rest,optRest:!!s.optRest,tiedFrom:s.tiedFrom,tieTo:s.tieTo})),
-    vals:V.map(v=>v?{s:v.s,a:v.a}:null),above:state.above,MW:VF_MW[state.sp],
-    col:{ink:cssv('--ink'),staff:cssv('--staff'),cp:cssv('--accent'),faint:cssv('--faint')}};
+  const o=tonal()?{sc:T.toScore(curTask(),g),cpId:'S',cfId:'B',above:true,cpSS:[N('E4').s,N('C5').s,N('G5').s],topPad:18}
+    :{sc:G.toScore({...g,cf:cf(),above:state.above}),cpId:'cp',cfId:'cf',above:state.above};
+  return GScore.engrave(o.sc,{...o,cf:cf(),MW:VF_MW[state.sp],col:vfCol()});
 }
-const yOn=(st,s)=>st.topY+(st.topS-s)*geo.step;
-const cpSt=()=>geo[geo.cpStaff],cfSt=()=>geo[geo.cfStaff];
-function ledgerSVG(st,s,x,cls){let o='';const top=st.topS,bot=top-8;
+// 段(geo.cp・geo.cf)の上の音の高さ s の y
+const yOn=(st,s)=>DojoEngrave.yOf(st,s);
+const cpSt=()=>geo.cp,cfSt=()=>geo.cf;
+function ledgerSVG(st,s,x,cls){let o='';const top=st.topStep,bot=top-8;
   if(s>=top+2)for(let k=top+2;k<=s;k+=2)o+=`<line class="ledger ${cls}" x1="${x-10}" x2="${x+10}" y1="${yOn(st,k)}" y2="${yOn(st,k)}"/>`;
   if(s<=bot-2)for(let k=bot-2;k>=s;k-=2)o+=`<line class="ledger ${cls}" x1="${x-10}" x2="${x+10}" y1="${yOn(st,k)}" y2="${yOn(st,k)}"/>`;
   return o;}
@@ -431,7 +433,7 @@ function headSVG(n,x,cls){const st=cpSt(),yy=yOn(st,n.s);
     (n.a?`<text class="acc ${cls}" x="${x-14}" y="${yy}" text-anchor="middle" dominant-baseline="central" font-size="15">${n.a>0?'♯':n.a<0?'♭':'♮'}</text>`:'');}
 function drawStaffVF(r){
   const c=cf(),n=c.length,S=curS,V=curV,judge=showJudg();
-  geo=GScore.engrave(vfModel(V));vfFit=calcFit(geo.W);
+  geo=engraveMain();vfFit=calcFit(geo.W);
   // 譜表を縮めても、小節番号・音程・進行の文字は読める大きさに保つ(縮んだぶん、文字と行間を大きくする)
   const tz=Math.max(1,0.95/mainSc());
   const W=geo.W,H=Math.ceil(geo.H+(tz-1)*40),svg=$('#staff'),X=geo.slotX,cs=cpSt(),fs=cfSt();
@@ -905,8 +907,7 @@ function snippetVals(sc,answered){return sc.vals.map((v,i)=>{if(!answered&&sc.hi
 function drawSnippet(svg,sc,answered){
   if(!useVF()){svg.innerHTML='';svg.removeAttribute('width');return;}
   const vals=snippetVals(sc,answered);
-  const g=GScore.engrave({cf:sc.cf,slots:sc.slots.map(s=>({m:s.m,b:s.b,dur:s.dur,rest:!!s.rest,optRest:false,tiedFrom:s.tiedFrom,tieTo:s.tieTo})),
-    vals,above:sc.above,MW:VF_MW[sc.sp]||120,col:vfCol()});
+  const g=GScore.engrave(GScore.snippetScore(sc.cf,sc.slots,vals,sc.above),{cpId:'cp',cfId:'cf',above:sc.above,cf:sc.cf,MW:VF_MW[sc.sp]||120,col:vfCol()});
   // Snippets draw no interval rows, so trim the space VexFlow reserves below the lower staff.
   // 上の余白も詰める(枠は g.top-16 から始まる)。広い画面では、小節がスクロールなしで並ぶ大きさにする(練習タブと同じ)。
   const y0=Math.max(0,Math.round(g.top-22)),HH=Math.min(g.H,Math.round(g.bottom+22))-y0,k=fitIn(svg.parentElement,g.W);
@@ -1365,7 +1366,7 @@ function ptVF(e){
   if(yy<geo.top-40||yy>geo.bottom+20)return null;
   let i=curS.findIndex((s,j)=>x>=geo.slotL[j]&&x<geo.slotR[j]);if(i<0)return null;
   let sl=curS[i];if(sl.tiedFrom!=null)sl=curS[sl.tiedFrom];if(sl.rest)return null;
-  const st=cpSt(),s0=Math.round(st.topS-(yy-st.topY)/geo.step);
+  const st=cpSt(),s0=DojoEngrave.stepAt(st,yy);
   const[lo,hi]=vrange();return {i:sl.i,s:Math.max(lo,Math.min(hi,s0))};
 }
 function pt(e){return geo?ptVF(e):ptLegacy(e);}

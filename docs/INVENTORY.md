@@ -30,11 +30,11 @@
 | `js/drills.js` | 282 | 小ドリルの出題(純粋)。`globalThis.GD` |
 | `js/lessons.js` | 252 | 「学ぶ」の教材データと譜例の組み立て。`globalThis.GL` |
 | `js/worker.js` | 19 | Web Worker。重い計算を別スレッドで |
-| `js/score.js` | 143 | VexFlow による浄書。`globalThis.GScore` |
+| `js/score.js` | 72 | 浄書の部品 `DojoEngrave` への受け渡し(T52)。`globalThis.GScore` |
 | `js/app.js` | 1354 | 画面・操作・保存・音・MIDI のすべて |
 | `css/app.css` | 390 | 見た目(色トークン、ダーク対応) |
 | `sw.js`・`manifest.webmanifest`・`icons/` | | PWA |
-| `vendor/` | | VexFlow 5.0.0(Bravura・Academico 埋め込み)とライセンス文 |
+| `vendor/` | | 共有部品 dojo-shared のコピー(core・audio・engrave。VexFlow 5.0.0 は engrave の中)とライセンス文 |
 | `test/engine.test.js` | 261 | 計算部のテスト |
 | `docs/DESIGN.md`・`STATUS.md`・`PLAN.md`・`docs/FUX-EXAMPLES.md` | | 設計の決定、現状、未完了の作業、模範例の書き起こし |
 | `docs/legacy/gradus-v5.html` | 1327 | 分割前の1ファイル版(参照用) |
@@ -97,7 +97,7 @@
 
 | 項目 | 有無 | 場所・作り |
 |---|---|---|
-| 楽譜表示 | あり | `js/score.js` `GScore.engrave(model)`。VexFlow 5.0.0 を `vendor/vexflow-bravura.js`(同梱、`<script src>`、`window.VexFlow`)で使う。2段(声部ごとに1段)、音部記号は加線の少ないほうを `pickClef` で選ぶ。SVG を画面外の div に描き、`innerHTML` と座標 `geo`(`slotX`・`slotL/R`・各段の第5線の y など)を返す。選択枠・色・音程の行・平行線などは app.js `drawStaffVF` が `geo` から SVG を重ねる。結果は最大40件キャッシュ。VexFlow かフォントが使えないときは app.js `drawStaffLegacy`(手描き、Noto Music)。`.vfw text{font-family:Bravura,Academico}` が必須。 |
+| 楽譜表示 | あり | 共有部品の浄書 `DojoEngrave.engrave(score, opts)`(dojo-shared engrave 0.1.0、`vendor/dojo-shared/engrave/`。VexFlow 5.0.0 を同梱)に、`js/score.js` `GScore.engrave` が楽譜データ(`toScore`)と GR の opts を渡す(T52)。2段(声部ごとに1段)、音部記号は加線の少ないほうを `pickClef` で選び、Part の `clef` に書いて渡す(D50)。SVG を画面外の div に描き、`innerHTML` と座標 `geo`(各音の x・`cells`・段の第5線の y など)を返す。選択枠・色・音程の行・平行線などは app.js `drawStaffVF` が `geo` から SVG を重ねる。結果は最大40件キャッシュ。VexFlow かフォントが使えないときは app.js `drawStaffLegacy`(手描き、Noto Music)。`.vfw text{font-family:Bravura,Academico}` が必須。 |
 | MIDI 入力 | あり | app.js `midiEnable`・`onMidi`・`midiNote`・`midiToNote`。Web MIDI、ノートオンだけ。選択中のスロットに入れて次へ進むステップ入力。黒鍵の綴りは固定(`MIDI_SPELL`)。Claude上のページでは使えない旨を表示。 |
 | 音の再生 | あり | app.js `ensureAudio`・`tone`・`playSlot`・`playCols`・`playAll`。Web Audio の発振器(三角波+1オクターヴ上の正弦波、ローパス、エンベロープ)。定旋律を左、対旋律を右へパン。サンプル音源なし。ドリルは `playScore`・`playSnippet`。 |
 | マイク入力・音高判定 | なし | 段階3の候補(`PLAN.md`)。 |
@@ -139,12 +139,12 @@
 
 ## 4. 依存関係
 
-- **同梱**: VexFlow 5.0.0(2025-03-05 ビルド、MIT)。Bravura 1.392・Academico 0.902(OFL 1.1)を埋め込んだ版 `vendor/vexflow-bravura.js`。
+- **同梱**: VexFlow 5.0.0(2025-03-05 ビルド、MIT)。Bravura 1.392・Academico 0.902(OFL 1.1)を埋め込んだ版 `vendor/dojo-shared/engrave/vendor/vexflow-bravura.js`(浄書の部品と一緒に写す。T52)。
 - **外部(CDN)**: Google Fonts の Noto Sans JP、Shippori Mincho、IBM Plex Mono、Noto Music(`index.html` の `<link>`)。
 - **npm・バンドラ**: なし。テストは Node の `assert` だけ。
 - **開発用**: Python 3、Playwright(`tools/shot.py`)。
 - **他のアプリからのコピー**
-  - `vendor/vexflow-bravura.js` は reharm-dojo のものと同じファイル(md5 が一致することを確かめた)。
+  - `vexflow-bravura.js` は reharm-dojo のものと同じファイル(md5 が一致することを確かめた)。
   - そのほかのコードがほかの道場から来たかは、コードからは分からない。`docs/legacy/gradus-v5.html` はこのアプリ自身の旧版。
 
 ---

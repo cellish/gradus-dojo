@@ -20,10 +20,11 @@ os:                  # 対応 / 一部制限 / 非対応 / 未確認
 - 書法コア core 0.4.1 を `vendor/dojo-shared/core/` に取り込み、`N`・`midi`・`interval`・`motion` と、声部対の規則6つ(交差・平行・反行・隠伏・大きな跳躍・音域)の判定をコアで置き換えた(判定結果・並び順は前と同じ。乱数の種と時計を固定した記録 `test/baseline/` で確かめる)
 - 書法コアを core 0.9.0 に上げ(判定は同じ)、GR の形 `{sp, cf, above, cp, rhythm, ties}` とコアの楽譜データ(dojo-score/1)を行き来する `toScore`・`fromScore` を engine.js に置いた(保存形式は同じ。T26)。全練習の課題・「学ぶ」の模範例と悪い例・解答探索の答え・乱数の解答で元に戻り、楽譜データを通しても `analyze` の記録 `test/baseline/` と一致する。MusicXML(コアの `musicxml.js`)を通っても同じ音に戻る(テストで確認。書き出しの画面はまだ無い)。テスト 35 件が通る
 - 規則 id をコアと同じものに改め(`antiparallel`→`contrary`、`leapBig`→`leap`、`range`→`ambitus`)、保存を `gradus-v3` に移した(`gradus-v2` は残す。旧 id の設定・記録・書き出しは読み込み時に直す。段階3a)
-- **調性版**(段階7a、T32・T33。`dev` のみ): 見出しの下の「版: 厳格(フックス)|調性」(`?ed=tonal`・`#ed=tonal` でも)。課題は「進行(7つ)× 主音(12)× 長短」をそれぞれ選ぶかランダム(和音の進行とバスを与え、ソプラノを第1〜5類で書く。2026-11-29)、和音記号と音の役割の印(R・3・5・7 / 経・刺・カ・二・掛・非)、ruleset `tonal-2v` での判定と採点(`js/tonal.js`)。保存は別のキー `gradus-tonal-v1`(`gradus-v3` の構造は同じ)、判定の基準も版ごと。調性版は「練習」「記録」だけ。今までの10題 × 第1〜5類と、ほかの組み合わせの第1・4類で「誤り」なしの解答が作れることをテストで確かめた(`node test/tonal.test.js`)。書法コアは 0.12.0。書き出した MusicXML は作者が Sibelius で開いて確かめた(2026-11-29)
+- **調性版**(段階7a、T32・T33。`dev` のみ): 見出しの下の「版: 厳格(フックス)|調性」(`?ed=tonal`・`#ed=tonal` でも)。課題は「進行(7つ)× 主音(12)× 長短」をそれぞれ選ぶかランダム(和音の進行とバスを与え、ソプラノを第1〜5類で書く。2026-11-29)、和音記号と音の役割の印(R・3・5・7 / 経・刺・カ・二・掛・非)、ruleset `tonal-2v` での判定と採点(`js/tonal.js`)。保存は別のキー `gradus-tonal-v1`(`gradus-v3` の構造は同じ)、判定の基準も版ごと。調性版は「練習」「記録」だけ。今までの10題 × 第1〜5類と、ほかの組み合わせの第1・4類で「誤り」なしの解答が作れることをテストで確かめた(`node test/tonal.test.js`)。書法コアは 0.13.0。書き出した MusicXML は作者が Sibelius で開いて確かめた(2026-11-29)
 - 別の版で判定し直す(練習画面。調性 → 厳格はバスを定旋律として、厳格 → 調性は和音と調の規則を除いて。その版だけの指摘に印)と、解答の MusicXML の書き出し・読み込み(両方の版。課題の情報 `.gradus.json` を一緒に出す。無いときは類を選ばせる。`js/exchange.js`、`node test/exchange.test.js`)。T33。書き出しの保存は欄ごとの「ファイルに保存」(1操作1ダウンロード。T38)
 - 音を道場シリーズの共通の音源 `DojoAudio`(dojo-shared audio 0.1.1、`vendor/dojo-shared/audio/`)に載せ替えた(T50。`dev` のみ)。ピアノの SoundFont で鳴り、定旋律と対旋律は今までどおり少し左右に振る。鳴らす音の列は `js/playback.js`(時刻は前と同じ。`node test/playback.test.js`)。SoundFont は初めて鳴らしたときにキャッシュに入り、オフラインでも鳴る。`file://`・Claude上のページでは発振器で鳴る。Playwright(Chrome)で再生・止める・1音・最後まで再生・「学ぶ」・オフラインでの再読み込み・`file://` を確かめた。作者が Mac の Chrome・Safari で聴いて問題なかった(2026-11-29。iPad は未確認)
-- 配布: Claude上のページ(版 1795179194-5ae3、2026-11-25 の修正は未反映)。PWA のキャッシュは `gradus-v28`
+- 楽譜の浄書を道場シリーズの浄書の部品 `DojoEngrave`(dojo-shared engrave 0.1.0、`vendor/dojo-shared/engrave/`。VexFlow 本体もその中へ移した)に載せ替え、書法コアを 0.13.0 に上げた(段階6、T52。`dev` のみ)。`js/score.js` は楽譜データ(`toScore`。省ける休符に `marks: ['optional']`)と GR の音部記号(D50)・opts を渡すだけ、重ね描きは `geo` と `cells`・`yOf`・`stepAt` から。dojo-shared の比較の道具で GR 238件の SVG と座標が同じ、前後のスクリーンショット68枚(1280/390px・ライト/ダーク、厳格版・調性版・学ぶ・ドリル)で違う画素が 0、クリックで入る音も同じことを確かめた。判定と保存は変わらない
+- 配布: Claude上のページ(版 1795179194-5ae3、2026-11-25 の修正は未反映)。PWA のキャッシュは `gradus-v29`
 
 ## 現在の検討事項（主要3件まで）
 - 声部の交差を誤りのままにするか、第3・5類で短い交差を許すか
@@ -34,10 +35,10 @@ os:                  # 対応 / 一部制限 / 非対応 / 未確認
 - Claude上のページを再公開する(2026-11-25 の修正を反映)
 
 ## 共通部品の状況
-- 書法コア(綴り・音程): 共通化済み(dojo-shared core 0.12.0 の `pitch.js`。`N`・`midi`・`interval`・`motion`)
+- 書法コア(綴り・音程): 共通化済み(dojo-shared core 0.13.0 の `pitch.js`。`N`・`midi`・`interval`・`motion`)
 - 書法コア(楽譜データ): `toScore`・`fromScore` で行き来できる(core の `score.js`)。調性版の判定は楽譜データ(調・和音つき)から作る。画面と保存は GR の形のまま
 - 書法コア(判定): 厳格版は声部対の規則6つ(ruleset `strict-2v`)、調性版は旋律の規則を除く全部(ruleset `tonal-2v`)がコアの `judge`。旋律の規則と採点は独自実装(`js/engine.js`・`js/tonal.js`)
-- 楽譜の浄書: 独自実装(VexFlow 5 を同梱。リハモ道場と同じファイル)
+- 楽譜の浄書: 共通化済み(dojo-shared engrave 0.1.0 の `DojoEngrave`。受け渡しと重ね描きはアプリ)
 - 音: 共通化済み(dojo-shared audio 0.1.1 の `DojoAudio`)
 - MIDI 入力: 独自実装
 ## OS / ブラウザ対応状況

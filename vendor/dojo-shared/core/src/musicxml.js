@@ -16,6 +16,9 @@
  *   Pitch → <pitch><step><alter><octave>、Event の長さ → <duration>(<divisions> は全部の長さの分母の最小公倍数)
  *   Event の和音(同時の複数音)→ 2つ目から <chord/>、休符 → <rest/>、未入力(pitches: null)→ 休符として書き warnings に出す(D31 ①)
  *   タイ → <tie>・<tied>、連符(tuplet)→ <time-modification>・<tuplet>、marks → <articulations>(accent・staccato・tenuto)・<fermata>
+ *   marks の 'optional'(GR の省ける休符。浄書と編集のための印)は書かない(読み戻すと普通の休符)
+ *   弱起(拍子の pickup、time.js)→ 最初の小節を <measure number="0" implicit="yes"> にする(以後の小節は 1 から)。読むときは
+ *     最初の小節の implicit="yes" だけを弱起として読む(長さは最初の声部のその小節の中身。2小節目以後の implicit は対応外)
  *   小節線をまたぐ音・記譜できない長さ → time.js の splitToNotatable で分けてタイでつなぐ(読み戻すと分けた音ごとの Event)
  *   Chord → <harmony>(<root>・<kind>・<degree>・<bass>。1つ目の声部に置く)。dur で終わる和音の後には <kind>none</kind>
  *   figures → <figured-bass>(最後の声部の、その時点で始まる音の前)。'6/5' の '/' ごとに <figure>。'#'・'b'・'n'・'+' は prefix・suffix
@@ -38,7 +41,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
 
-  const version = '0.12.0';
+  const version = '0.13.0';
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -201,6 +204,7 @@
     if (C.eq(end, 0)) nBars = 1;
     const barStart = (k) => C.barStart(k, meter);
     const scoreEnd = barStart(nBars);
+    const pickup = C.pickup(meter);
 
     // 声部 → 長さのある項目(音・休符・forward)の列
     const ids = score.parts.map((p, i) => {
@@ -339,7 +343,8 @@
           const lyr = pi === last && it.first ? lyricsAt.get(JSON.stringify(C.toFrac(it.ev.t))) : null;
           body.push(...noteNodes(it, units, warn, p.id, lyr));
         }
-        measures.push(el('measure', { number: String(k + 1) }, body));
+        // With a pickup the short first bar is measure 0 (implicit), so the first full bar is numbered 1.
+        measures.push(el('measure', pickup ? (k === 0 ? { number: '0', implicit: 'yes' } : { number: String(k) }) : { number: String(k + 1) }, body));
       }
       for (const zz of z) if (!zz.done) warn('dropped', { part: p.id, kind: zz.kind, t: zz.t });
       return el('part', { id: ids[pi] }, measures);
@@ -384,6 +389,7 @@
         for (const m of e.marks) {
           if (MARKS[m] === 'articulations') arts.push(el(m));
           else if (MARKS[m] === 'notations') notations.push(el(m));
+          else if (m === 'optional') continue;   // no MusicXML element; the slot reads back as a plain rest
           else warn('mark', { part: partId, ev: it.ei, mark: m });
         }
         if (arts.length) notations.push(el('articulations', {}, arts));
@@ -500,6 +506,7 @@
 
     const meterList = [], keyList = [], tempoList = [], chords = [], figures = [];
     const parts = [];
+    let pickupLen = null;   // the first part's implicit first measure decides the pickup for every part
     kids(doc, 'part').forEach((partEl, pi) => {
       const id = partEl.attrs.id;
       if (!(id in names)) warn('partList', { part: id });
@@ -508,7 +515,8 @@
       let divisions = null, meter = null, ms = [0, 1], voice = null, skipped = 0;
       for (const [k, m] of kids(partEl).entries()) {
         if (!known('part', m.name, ['measure'])) continue;
-        if (m.attrs.implicit === 'yes') unsupported('measure@implicit', `${id} ${k + 1}`);
+        const implicit = m.attrs.implicit === 'yes';
+        if (implicit && k > 0) unsupported('measure@implicit', `${id} ${k + 1}`);
         let cursor = ms, maxT = ms, lastStart = null;
         const u = (n) => {
           if (!divisions) throw new Error(`fromMusicXML: <divisions> が無い(${id} の ${k + 1} 小節)`);
@@ -612,7 +620,15 @@
           if (C.cmp(cursor, maxT) > 0) maxT = cursor;
         }
         if (!meter) { warn('noTime', { part: id }); meter = { beats: 4, beatType: 4 }; if (pi === 0 && !meterList.length) meterList.push({ from: [0, 1], beats: 4, beatType: 4 }); }
-        const me = C.add(ms, C.barLength(meter));
+        let barLen = C.barLength(meter);
+        if (implicit && k === 0) {
+          if (pi === 0) {
+            const len = C.sub(maxT, ms);
+            if (C.cmp(len, 0) > 0 && C.cmp(len, barLen) < 0) { pickupLen = len; meterList[0].pickup = len; }
+          }
+          if (pickupLen) barLen = pickupLen;
+        }
+        const me = C.add(ms, barLen);
         if (C.cmp(maxT, me) > 0) warn('measureLong', { part: id, measure: k + 1 });
         ms = me;
       }

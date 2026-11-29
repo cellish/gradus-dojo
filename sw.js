@@ -1,6 +1,6 @@
 // Gradus 対位法ドリル — service worker
 // アプリを更新したら CACHE の番号を上げてください。古いキャッシュは自動で削除されます。
-const CACHE = 'gradus-v28';
+const CACHE = 'gradus-v29';
 const FONT_CACHE = 'gradus-fonts';
 // The SoundFont and synth.wasm (several MB) live in their own cache, so raising CACHE does not fetch
 // them again. They are cached the first time sound is played, not at install. When their content
@@ -25,6 +25,9 @@ const SHELL = [
   './vendor/dojo-shared/core/src/musicxml.js',
   './vendor/dojo-shared/core/data/rulesets/strict-2v.js',
   './vendor/dojo-shared/core/data/rulesets/tonal-2v.js',
+  './vendor/dojo-shared/engrave/vendor/vexflow-bravura.js',
+  './vendor/dojo-shared/engrave/src/geo.js',
+  './vendor/dojo-shared/engrave/src/engrave.js',
   './js/engine.js',
   './js/tonal.js',
   './js/exchange.js',
@@ -36,7 +39,6 @@ const SHELL = [
   './vendor/dojo-shared/audio/src/osc.js',
   './vendor/dojo-shared/audio/src/audio.js',
   './vendor/dojo-shared/audio/src/worklet.js',
-  './vendor/vexflow-bravura.js',
   './js/app.js',
   './js/worker.js',
   './icons/icon-192.png',

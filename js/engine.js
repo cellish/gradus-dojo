@@ -585,7 +585,9 @@ function toScore(g){
   const n=g.cf.length,rhythm=jsonArr(g.rhythm),ties=jsonArr(g.ties),S=buildSlots(g.sp,n,rhythm,ties),V=valsOf(S,g.cp||{});
   const cpEvents=S.map((s,i)=>{
     const e={t:qf(s.m*4+s.b),dur:qf(s.dur),pitches:s.rest||(s.optRest&&!V[i])?[]:V[i]?[core(V[i])]:null};
-    if(s.tiedFrom!=null)e.tieFrom=true;if(s.tieTo!=null)e.tieNext=true;return e;});
+    if(s.tiedFrom!=null)e.tieFrom=true;if(s.tieTo!=null)e.tieNext=true;
+    if(s.optRest)e.marks=['optional'];   // 省ける休符(第2・3類の頭。浄書で空のときに薄く描く。判定・MusicXML は印の無い休符と同じ。engrave/docs/DESIGN.md 6.2)
+    return e;});
   const cp={id:'cp',name:'対旋律',role:'answer',events:cpEvents};
   const cf={id:'cf',name:'定旋律',role:'given',events:g.cf.map((x,m)=>({t:[m*4,1],dur:[4,1],pitches:[core(x)]}))};
   const sc=DC.createScore({meta:{gradus:{sp:g.sp,rhythm,ties}},meter:{beats:4,beatType:4}});

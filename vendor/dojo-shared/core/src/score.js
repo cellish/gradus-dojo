@@ -39,7 +39,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
 
-  const version = '0.12.0';
+  const version = '0.13.0';
   const SCHEMA = 'dojo-score/1';
   const ROLES = ['given', 'answer', 'reference'];
   const MODES = ['major', 'minor'];
@@ -51,13 +51,17 @@
 
   /* ---------- 組み立て ---------- */
   /* createScore({ meta?, meter, keys?, tempo? }) → Score(parts・chords・figures は空)
-   *   meter は Meter 1つ({ beats, beatType })か、拍子の変化の列。keys は Key 1つか、{ from, key } の列。tempo は bpm の数か列 */
+   *   meter は Meter 1つ({ beats, beatType, pickup? })か、拍子の変化の列(弱起 pickup は最初の項目にだけ。time.js)。
+ *   keys は Key 1つか、{ from, key } の列。tempo は bpm の数か列 */
   function createScore(opts) {
     opts = opts || {};
     if (opts.meter === undefined) throw new TypeError('createScore: meter(拍子)が無い');
-    const meter = Array.isArray(opts.meter)
-      ? opts.meter.map((m) => ({ from: C.toFrac(m.from), beats: m.beats, beatType: m.beatType }))
-      : [{ from: [0, 1], beats: opts.meter.beats, beatType: opts.meter.beatType }];
+    const one = (m, from) => {
+      const x = { from: C.toFrac(from), beats: m.beats, beatType: m.beatType };
+      if (m.pickup !== undefined && m.pickup !== null) x.pickup = C.toFrac(m.pickup);
+      return x;
+    };
+    const meter = Array.isArray(opts.meter) ? opts.meter.map((m) => one(m, m.from)) : [one(opts.meter, [0, 1])];
     meter.forEach((m) => C.meter(m));
     C.barPosition([0, 1], meter);   // 拍子の変化の列として読めること
     let keys = [];

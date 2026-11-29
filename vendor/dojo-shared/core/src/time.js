@@ -4,7 +4,11 @@
  * データの形(review 4.2、D13)
  *   Dur / Pos  有理数 [分子, 分母]。単位は4分音符 = 1(例 [1, 3] は3連8分)
  *   Meter      { beats, beatType }(例 6/8 は { beats: 6, beatType: 8 })
- *   拍子の変化 [ { from: Pos, beats, beatType }, … ](Score の meter。変化は小節の頭で起きる)
+ *   拍子の変化 [ { from: Pos, beats, beatType, pickup? }, … ](Score の meter。変化は小節の頭で起きる)
+ *   弱起(0.13.0)  最初の項目の pickup: Dur(0 < pickup < 1小節の長さ)。曲の頭(位置 0)から pickup までが短い小節 0 で、
+ *                 小節 1 は位置 pickup から始まる。位置は負にしない(最初の音が 0)。小節 0 の中の位置(pos・beat)は、
+ *                 完全な小節の後ろの部分として数える(4/4 で pickup = 1 なら、位置 0 は4拍目)。PH の pickup はそのまま、
+ *                 RH の負の start は start + pickup にすれば、この形になる(engrave/docs/DESIGN.md 6章)
  * 読み込み順: pitch.js → time.js → key.js
  */
 (function (root, factory) {
@@ -14,7 +18,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.12.0';
+  const version = '0.13.0';
 
   /* ---------- 有理数 ---------- */
   function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; }
@@ -64,13 +68,33 @@
   // 1小節の長さ(4分音符 = 1)。3/4 → [3, 1]、6/8 → [3, 1]
   function barLength(m) { m = meter(m); return frac(4 * m.beats, m.beatType); }
 
-  // Meter 1つか、拍子の変化の列を、from の昇順の列にそろえる
+  // 弱起の長さ(無ければ null)。0 < pickup < 1小節の長さ でなければ例外
+  function pickupOf(m, first) {
+    if (m.pickup === undefined || m.pickup === null) return null;
+    const p = toFrac(m.pickup), len = barLength(first);
+    if (cmp(p, 0) <= 0 || cmp(p, len) >= 0) throw new RangeError(`弱起の長さが 0 より大きく1小節より短くない: ${JSON.stringify(m.pickup)}`);
+    return p;
+  }
+  /* Meter 1つか、拍子の変化の列を、from の昇順の列にそろえる。弱起があれば、最初の区間の origin(小節の頭の数え始め)を
+   * pickup − 1小節の長さ(負)にする。小節 0 は origin から数えた完全な小節で、そのうち位置 0 からの部分だけを書く */
   function segmentsOf(m) {
-    if (!Array.isArray(m)) return [{ from: [0, 1], meter: meter(m) }];
-    if (m.length === 0) throw new RangeError('拍子の変化の列が空');
-    const segs = m.map((x) => ({ from: toFrac(x.from), meter: meter(x) })).sort((a, b) => cmp(a.from, b.from));
+    const list = Array.isArray(m) ? m : [Object.assign({ from: [0, 1] }, m)];
+    if (list.length === 0) throw new RangeError('拍子の変化の列が空');
+    const segs = list.map((x) => ({ from: toFrac(x.from), meter: meter(x), src: x })).sort((a, b) => cmp(a.from, b.from));
     if (!eq(segs[0].from, 0)) throw new RangeError('拍子の変化の列が 0 から始まっていない');
+    segs.forEach((s, i) => {
+      if (i > 0 && s.src.pickup !== undefined && s.src.pickup !== null) throw new RangeError('弱起は拍子の変化の列の最初にだけ書ける');
+      s.origin = s.from;
+      delete s.src;
+    });
+    const pk = pickupOf(Array.isArray(m) ? list.find((x) => eq(toFrac(x.from), 0)) : m, segs[0].meter);
+    if (pk) segs[0].origin = sub(pk, barLength(segs[0].meter));
     return segs;
+  }
+  // 弱起の長さ(無ければ null)。Meter 1つか拍子の変化の列
+  function pickup(m) {
+    const s0 = segmentsOf(m)[0];
+    return cmp(s0.origin, 0) < 0 ? add(s0.origin, barLength(s0.meter)) : null;
   }
 
   /* 位置 t(4分音符 = 1)が何小節目の、小節の頭からどれだけの所か。
@@ -87,11 +111,11 @@
     for (let i = 0; i < segs.length; i++) {
       const s = segs[i], len = barLength(s.meter), next = segs[i + 1];
       if (next) {
-        const span = sub(next.from, s.from), bars = div(span, len);
+        const span = sub(next.from, s.origin), bars = div(span, len);
         if (bars[1] !== 1) throw new RangeError(`拍子の変化が小節の途中にある: ${JSON.stringify(next.from)}`);
         if (cmp(t, next.from) >= 0) { bar += bars[0]; continue; }
       }
-      const rel = sub(t, s.from), k = floorFrac(div(rel, len));
+      const rel = sub(t, s.origin), k = floorFrac(div(rel, len));
       const pos = sub(rel, mul(len, k));
       return { bar: bar + k, pos, beat: mul(pos, frac(s.meter.beatType, 4)), meter: s.meter };
     }
@@ -100,16 +124,19 @@
   function barOf(t, m) { return barPosition(t, m).bar; }
   function beatOf(t, m) { return barPosition(t, m).beat; }
 
-  // 小節の番号(0 から)→ その小節の頭の位置
+  // 小節の番号(0 から)→ その小節の頭の位置。弱起の小節 0 は、書く部分の頭(位置 0)
   function barStart(bar, m) {
     if (!Number.isInteger(bar) || bar < 0) throw new RangeError(`小節の番号が 0 以上の整数でない: ${bar}`);
     const segs = segmentsOf(m);
     let first = 0;
     for (let i = 0; i < segs.length; i++) {
       const s = segs[i], len = barLength(s.meter), next = segs[i + 1];
-      const bars = next ? div(sub(next.from, s.from), len) : null;
+      const bars = next ? div(sub(next.from, s.origin), len) : null;
       if (bars && bars[1] !== 1) throw new RangeError(`拍子の変化が小節の途中にある: ${JSON.stringify(next.from)}`);
-      if (!bars || bar < first + bars[0]) return add(s.from, mul(len, bar - first));
+      if (!bars || bar < first + bars[0]) {
+        const at = add(s.origin, mul(len, bar - first));
+        return cmp(at, s.from) < 0 ? s.from : at;
+      }
       first += bars[0];
     }
     throw new Error('到達しない');
@@ -175,7 +202,7 @@
    *   barIncomplete  声部の終わりが小節線に来ない(最後の小節の拍数が足りない)。error
    *   barCross       音が小節線をまたぐ(記譜では splitToNotatable で分けてタイでつなぐ)。warn
    *   partLength     声部によって終わりの位置が違う。warn
-   *   重なり・並び順は score.js の validate が見る。弱起(最初の小節が短い)は今は扱わない */
+   *   重なり・並び順は score.js の validate が見る。弱起(拍子の pickup)の小節 0 は、位置 0 から pickup までを埋めればよい */
   function validateBars(score) {
     if (!score || !Array.isArray(score.parts)) throw new TypeError('validateBars: 楽譜データでない');
     const m = score.meter, out = [];
@@ -202,7 +229,7 @@
   return {
     version,
     frac, toFrac, isFrac, add, sub, mul, div, cmp, eq, toNumber, floorFrac,
-    meter, barLength, barPosition, barOf, beatOf, barStart,
+    meter, barLength, barPosition, barOf, beatOf, barStart, pickup,
     beatLength, splitToNotatable, validateBars,
   };
 });

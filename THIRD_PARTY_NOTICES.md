@@ -6,13 +6,13 @@ Gradus 対位法ドリル(gradus-dojo)は、次のソフトウェアとフォン
 
 | 名前 | 用途 | 権利者 | ライセンス | ライセンス文 |
 |---|---|---|---|---|
-| VexFlow 5.0.0 | 楽譜の描画 | VexFlow contributors、Mohit Muthanna Cheppudira | MIT License | `vendor/VEXFLOW-LICENSE` |
-| Bravura 1.392 | 楽譜の記号のフォント(`vexflow-bravura.js` に埋め込み) | Steinberg Media Technologies GmbH | SIL Open Font License 1.1 | `vendor/BRAVURA-LICENSE.txt` |
-| Academico 0.902 | 楽譜の文字のフォント(同上) | Steinberg Media Technologies GmbH | SIL Open Font License 1.1 | `vendor/ACADEMICO-LICENSE.txt` |
+| VexFlow 5.0.0 | 楽譜の描画(`vendor/dojo-shared/engrave/vendor/vexflow-bravura.js`。道場シリーズの共有部品 dojo-shared の engrave/) | VexFlow contributors、Mohit Muthanna Cheppudira | MIT License | `vendor/dojo-shared/engrave/vendor/VEXFLOW-LICENSE` |
+| Bravura 1.392 | 楽譜の記号のフォント(`vexflow-bravura.js` に埋め込み) | Steinberg Media Technologies GmbH | SIL Open Font License 1.1 | `vendor/dojo-shared/engrave/vendor/BRAVURA-LICENSE.txt` |
+| Academico 0.902 | 楽譜の文字のフォント(同上) | Steinberg Media Technologies GmbH | SIL Open Font License 1.1 | `vendor/dojo-shared/engrave/vendor/ACADEMICO-LICENSE.txt` |
 | [TinySoundFont](https://github.com/schellingb/TinySoundFont) v0.9(改変あり。adlib-dojo の改変: 16 bit の波形をそのまま持つ) | 音を鳴らす音源(wasm にした `vendor/dojo-shared/audio/assets/synth.wasm`。道場シリーズの共有部品 dojo-shared の audio/) | Bernhard Schelling(SFZero を元にする: Steve Folta) | MIT License | `vendor/dojo-shared/audio/assets/TinySoundFont-LICENSE.txt` |
 | [GeneralUser GS](https://schristiancollins.com/generaluser.php) v2.0.3(抜き出し版) | 音色(`vendor/dojo-shared/audio/assets/dojo-basic.sf2`: ピアノ・エレピ・アコースティックベース・ドラムの基本。このアプリが使うのはピアノ) | S. Christian Collins | GeneralUser GS License v2.0(商用を含め自由に使える。改変・同梱も可) | `vendor/dojo-shared/audio/assets/GeneralUser-GS-LICENSE.txt` |
 
-`vendor/vexflow-bravura.js` はリハモ道場(cellish/reharm-dojo)で使っているものと同じファイルです。
+`vexflow-bravura.js` はリハモ道場(cellish/reharm-dojo)で使っているものと同じファイルです(md5 が一致)。`vendor/` の直下にも同じライセンス文があります。
 
 GeneralUser GS のライセンス文には、一部のサンプルの出所を作者が完全には確かめられていない旨が書かれています(抜き出しても変わりません)。
 

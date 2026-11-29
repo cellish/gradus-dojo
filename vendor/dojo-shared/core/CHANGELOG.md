@@ -2,6 +2,17 @@
 
 書法の部品(`DojoCore`)。版番号の上げ方は `../CLAUDE.md`。タグは `core-v<版>`(例 `core-v0.1.0`)。
 
+## 0.13.0(2026-11-29)
+QUEUE T48(D48。浄書の前準備)。楽譜データに**弱起**と**省ける休符**を足した。**判定は変わらない**(GR・VL・RH の parity テストを含む `node --test` が全部通る)。**弱起の無い楽譜の MusicXML の書き出しは前と同じ文字列**(見本14ファイルが1文字ずつ同じ。GR の調性版の全解答例と厳格版の例 128 通りを、GR の `toScore` から 0.12.0 と 0.13.0 で書き出して比べ、全部同じだった)。
+
+- **弱起**(`time.js`): 拍子の列の最初の項目(か Meter 1つ)に `pickup: Dur`(0 < pickup < 1小節の長さ)。位置は今までどおり 0 以上で、曲の最初の音が 0。小節 0 は位置 0 から pickup までの短い小節で、小節 1 は位置 pickup から始まる。小節 0 の中の `pos`・`beat` は、完全な小節の後ろの部分として数える(4/4 で pickup = 1 なら位置 0 は4拍目。`columns` の `strong` は小節 1 の頭から)。拍子の変化の `from` は位置 0 からの実際の位置。`barPosition`・`barOf`・`beatOf`・`barStart`(小節 0 の頭は位置 0)・`splitToNotatable`・`validateBars` が対応。`pickup(meter)` を足した(弱起の長さか null)。形と理由は `engrave/docs/DESIGN.md` 6章(T49 で `core/docs/ENGRAVE.md` から移した)
+- `score.js`: `createScore` が拍子の `pickup` を持つ。読めない弱起は `validate` の `meter`
+- `musicxml.js`: 弱起の最初の小節を `<measure number="0" implicit="yes">` で書き(以後の小節は 1 から)、読むときは最初の小節の `implicit="yes"` を弱起として読む(長さは最初の声部のその小節の中身。2小節目以後の `implicit` は今までどおり対応外として warnings)。見本 `core/test/fixtures/musicxml/core-pickup.musicxml`(3/4 の4分音符1つの弱起)を足した
+- **省ける休符**: Event の `marks` の `'optional'`(GR の第2・3類の頭の `optRest`。浄書で空のときに薄く描くための印)。形の検査は今までどおり通り、`columns` は印の無い休符と同じ。MusicXML には書かない(警告も出さない。読み戻すと普通の休符)
+- 弱起の扱いをわざと壊す(pickup を無視する)と、弱起のテスト5件が落ちることを確かめた
+
+アプリ側の移し方: 変える所は無い(弱起・省ける休符を使わない楽譜は今までと同じ)。GR は浄書の載せ替え(T48 の指示では QUEUE T50 と書かれていたが、T50 は GR の音の載せ替えになった。浄書の項目はまだ無い)のときに、`toScore` で空の `optRest` のスロットに `marks: ['optional']` を付け、`fromScore` は印を見なくてよい(類から `optRest` のスロットが分かるため)。RH は曲の Score への変換を作るときに、弱起 `pk` を `pickup: pk`、各音の `start` を `start + pk` にする。PH の `pickup` はそのまま `pickup` に。
+
 ## 0.12.0(2026-11-28)
 QUEUE T34(D39)。**判定が変わる**: `third`(第3音が無い)を、掛留の拍頭では解決の音で見るようにした。tonal-2v を使うアプリ(GR の調性版)で、第4類の 4-3 などの掛留の拍頭に出ていた注意が消える。**GR(strict-2v)・VL(tonal-4v)の判定は変わらない**(parity テストが通る。どちらも `third` を使わない)。**足した例の期待値は作者が確認した**(`core/tasks/tonal-2v/CHECK.md` の先頭)。確認の後に `core-v0.12.0` のタグを付けた。
 
@@ -261,8 +272,8 @@ QUEUE T12(VL の音高の計算をコアに置き換える)で足りなかった
 
 | アプリ | 取り込んだ版 | 確認手順 |
 |---|---|---|
-| GR | 0.11.0 | node test/engine.test.js(判定の記録 test/baseline/ との照合を含む)と node test/tonal.test.js(調性版。課題集10題 × 第1〜5類の解答例 test/tonal-solutions.json が合格すること)と 1280/390px の画面。版を上げたら core/test/gr-rules-parity.test.js と tonal-2v.test.js も。楽譜データとの変換(`toScore`・`fromScore`)の往復と、楽譜データを通した記録の照合も engine.test.js にある |
-| VL | 0.5.0 | node --test(voice-leading-dojo 直下。test/baseline/examples.json は変えない)と 1280/480px の画面。版を上げたら core/test/vl-rules-parity.test.js も |
+| GR | 0.12.0 | node test/engine.test.js(判定の記録 test/baseline/ との照合を含む)と node test/tonal.test.js(調性版。課題集10題 × 第1〜5類の解答例 test/tonal-solutions.json が合格すること)と 1280/390px の画面。版を上げたら core/test/gr-rules-parity.test.js と tonal-2v.test.js も。楽譜データとの変換(`toScore`・`fromScore`)の往復と、楽譜データを通した記録の照合も engine.test.js にある |
+| VL | 0.12.0(`src/` の全部、`data/chord-qualities`、`data/rulesets/tonal-4v`) | node --test(voice-leading-dojo 直下。test/baseline/examples.json は変えない。`test/gradus.test.mjs` は Gradus の書き出しの読み込み)と 1280/480px の画面。版を上げたら core/test/vl-rules-parity.test.js も。0.10.0 から `overlap`・`augMel`・`seventh`・`ltDouble` もコアが判定する(`coreView` が調と和音を渡す)。段階7c から `musicxml.js`・`score.js`・`chord.js` で Gradus の MusicXML を読む |
 | RH | 0.7.0 | node --test と python3 tools/smoke.py(reharm-dojo 直下)と 1280/480/390px の画面。全収録曲の全音の役割(`roleOf`)と各枠の判定を JSON にして前後で同じこと。版を上げたら core/test/rh-chord-parity.test.js と rh-role-parity.test.js も |
 | PH | 0.6.0(`src/pitch.js`・`src/chord.js`・`data/chord-qualities.js`) | python3 tools/test.py(phrasing-dojo 直下。Playwright と Chromium で全課題を日英で通し、「all good」と出れば合格)。種類表を変えたら、9th・sus など鳴らす4音が変わる課題がないかも見る |
 | AD | 0.6.0(`data/chord-qualities.json` だけ。Swift なのでコードは使わない) | scripts/test.sh(adlib-dojo 直下。ChordQualityTableTests が vendor/dojo-shared/core/data/ のコピーを読み、StandardLibraryReadingTests が収録20曲の読みを記録と比べる)。種類表を変えたらコピーし直し、Swift の書き写しも直す |
