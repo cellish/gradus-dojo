@@ -1,5 +1,5 @@
 /* dojo-shared audio — worklet.js
- * AudioWorkletProcessor 'dojo-synth' that runs ../assets/synth.wasm (TinySoundFont).
+ * AudioWorkletProcessor 'dojo-synth' that runs ../assets/synth-N.wasm (TinySoundFont).
  * Loaded by audio.js with audioWorklet.addModule; derived from adlib-dojo-web-proto/web/worklet.js.
  * Only this thread touches the wasm. The main thread talks to it through the port alone (no
  * SharedArrayBuffer, so GitHub Pages needs no COOP/COEP headers).

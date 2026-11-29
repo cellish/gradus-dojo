@@ -118,10 +118,11 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## 音源(dojo-shared audio)
 
-- 使っている版: **audio 0.1.1**(`vendor/dojo-shared/audio/VERSION`)。設計は親フォルダの `dojo-shared/audio/docs/DESIGN.md`。
+- 使っている版: **audio 0.2.0**(`vendor/dojo-shared/audio/VERSION`)。設計は親フォルダの `dojo-shared/audio/docs/DESIGN.md`。
 - `app.js` の `player`(`DojoAudio.create`。パート `cf`・`cp` はピアノで定位 −0.3・+0.3)。音を出す操作の中で `ensureAudio()`(= `player.unlock()`)を呼ぶ。鳴らす前に `stopAll()`(= `player.stop()`)、列は `GP` で作って `player.schedule(列, 時刻)`。再生位置の表示と再生の終わりは `player.at`。
 - SoundFont を使えないとき(`file://`・Claude上のページ・初めての読み込みの間)は `DojoAudio` の発振器で鳴る。読み込みの間に始めた再生は、その時点で送った音が発振器で鳴り、続きは SoundFont になる。
-- `sw.js`: `vendor/dojo-shared/audio/assets/` の下は別のキャッシュ `gradus-audio` にキャッシュ優先(初めて鳴らしたときに入れる)。`src/` の JS は他の JS と同じくネットワーク優先で `SHELL` に入れる(`worklet.js` も)。
+- 起動の1.5秒後に `player.prefetch()` で SoundFont と wasm を先に読む(データ節約と `file://` では読まない)。素材のファイル名は番号付き(`synth-1.wasm`・`dojo-basic-1.sf2`。中身が変わったら番号が上がる)。
+- `sw.js`: `vendor/dojo-shared/audio/assets/` の下は別のキャッシュ `gradus-audio` にキャッシュ優先(読んだときに入れる)。古い名前(`OLD_AUDIO`)は activate で消す。追加のセット `dojo-organ-flute-1.sf2`(VL 用)は GR が使わないので写していない。`src/` の JS は他の JS と同じくネットワーク優先で `SHELL` に入れる(`worklet.js` も)。
 - 取り込み直す手順: `dojo-shared/audio/` の `VERSION`・`CHANGELOG.md`・`src/`・`assets/` を `vendor/dojo-shared/audio/` に上書きでコピー → `sw.js` の `CACHE` を上げる(`assets/` のファイル名が変わったら、古い名前は `gradus-audio` に残るので、そのときは消し方も考える) → `node test/playback.test.js` と、ブラウザで再生・止める・1音・オフラインでの再読み込み。dojo-shared の `audio/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。
 
 ## 文言の決まり

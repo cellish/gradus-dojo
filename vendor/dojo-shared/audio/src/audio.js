@@ -17,12 +17,12 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (D) {
   'use strict';
 
-  const VERSION = '0.1.1';
+  const VERSION = '0.2.0';
   const DEFAULTS = {
     base: '',                          // URL of the audio/ directory, ending in '/' (e.g. 'vendor/dojo-shared/audio/')
-    sf2: 'assets/dojo-basic.sf2',      // relative to base
+    sf2: 'assets/dojo-basic-1.sf2',    // relative to base; numbered: see audio/docs/DESIGN.md 2.5
     extra: null,                       // optional second SoundFont (slot 1), relative to base
-    wasm: 'assets/synth.wasm',
+    wasm: 'assets/synth-1.wasm',
     worklet: 'src/worklet.js',
     parts: {},                         // name -> {program, drums, volume, pan, slot}
     lookahead: 0.15, interval: 0.025,  // seconds; the web-proto measured these (REPORT.md)
@@ -30,6 +30,49 @@
     volume: 0.8, reverb: 0.12, compressor: true,
     fallback: 'osc',                   // 'osc' or 'none' (stay silent instead)
   };
+
+  /* ---- Fetching the engine and SoundFonts, shared by prefetch() and unlock() ----
+   * Bytes are kept per absolute URL for the life of the page, so a prefetch started at start-up
+   * and the unlock() after the first click read each file once. A failed fetch is forgotten, so a
+   * later call tries again. */
+  const fetched = new Map();   // absolute URL -> Promise<ArrayBuffer>
+  function envOf(env) {
+    const g = typeof globalThis !== 'undefined' ? globalThis : {};
+    const e = Object.assign({ fetch: g.fetch && g.fetch.bind(g), navigator: g.navigator, location: g.location }, env || {});
+    if (!e.baseURI) e.baseURI = (typeof document !== 'undefined' && document.baseURI) || (e.location && e.location.href) || undefined;
+    return e;
+  }
+  const urlOf = (o, p, e) => new URL(o.base + p, e.baseURI).href;
+  function fetchOnce(url, e) {
+    if (fetched.has(url)) return fetched.get(url);
+    const p = e.fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+      return r.arrayBuffer();
+    });
+    p.catch(() => fetched.delete(url));
+    fetched.set(url, p);
+    return p;
+  }
+  // Why not to fetch ahead: the person asked to save data, or the page is a file (fetch fails there).
+  function whyNoPrefetch(e) {
+    if (e.navigator && e.navigator.connection && e.navigator.connection.saveData) return 'save-data';
+    if (e.location && e.location.protocol === 'file:') return 'file';
+    if (typeof e.fetch !== 'function') return 'no-fetch';
+    return null;
+  }
+  /* prefetch(opts, env?) → Promise<{state: 'done' | 'skipped' | 'failed', reason?}>
+   * Fetches synth-N.wasm and the SoundFont(s) named in opts (the same opts as create) without an
+   * AudioContext, so it needs no user gesture. Call it once the page has settled (requestIdleCallback
+   * or a few seconds after start); a later unlock() then starts on the SoundFont at once instead of
+   * the oscillators. `env` replaces fetch / navigator / location / baseURI (for tests). */
+  function prefetch(options, env) {
+    const o = Object.assign({}, DEFAULTS, options || {}), e = envOf(env);
+    const why = whyNoPrefetch(e);
+    if (why) return Promise.resolve({ state: 'skipped', reason: why });
+    const paths = [o.wasm, o.sf2].concat(o.extra ? [o.extra] : []);
+    return Promise.all(paths.map((p) => fetchOnce(urlOf(o, p, e), e)))
+      .then(() => ({ state: 'done' }), (err) => ({ state: 'failed', reason: String(err && err.message || err) }));
+  }
 
   // A short synthetic room, like the reverbs the apps build today (no impulse response files).
   function roomImpulse(ctx, seconds) {
@@ -85,12 +128,10 @@
     // Starts the worklet, loads synth.wasm and the SoundFont(s), then switches from the
     // oscillators to the SoundFont. Any failure leaves the oscillators playing.
     async function loadSynth() {
-      const url = (p) => new URL(o.base + p, (typeof document !== 'undefined' && document.baseURI) || undefined).href;
-      const fetchBytes = async (p) => {
-        const r = await fetch(url(p));
-        if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`);
-        return r.arrayBuffer();
-      };
+      const e = envOf(), url = (p) => urlOf(o, p, e);
+      // The bytes go to the worklet as transfers, which empties the buffer, so send a copy and keep
+      // the fetched one for any other player on the page.
+      const fetchBytes = async (p) => (await fetchOnce(url(p), e)).slice(0);
       const [wasm, sf2] = await Promise.all([fetchBytes(o.wasm), fetchBytes(o.sf2), ctx.audioWorklet.addModule(url(o.worklet))]);
       node = new AudioWorkletNode(ctx, 'dojo-synth', { numberOfInputs: 0, outputChannelCount: [2] });
       await new Promise((resolve, reject) => {
@@ -103,7 +144,7 @@
         node.port.postMessage({ type: 'init', wasm }, [wasm]);
       });
       await ask({ type: 'load', slot: 0, sf2 }, [sf2]);
-      if (o.extra) await ask({ type: 'load', slot: 1, sf2: await fetchBytes(o.extra) });
+      if (o.extra) { const ex = await fetchBytes(o.extra); await ask({ type: 'load', slot: 1, sf2: ex }, [ex]); }
       node.connect(master);
       const sf = { kind: 'sf2', post(msgs) { node.port.postMessage({ type: 'events', events: msgs }); } };
       // Notes already sent keep playing on the oscillators; everything from here on is the SoundFont's.
@@ -148,6 +189,8 @@
       return unlocking;
     };
 
+    /* prefetch() → Promise: DojoAudio.prefetch with this player's files (no user gesture needed). */
+    player.prefetch = function () { return prefetch(o); };
     /* setPart(name, {program, drums, volume, pan, slot}): before or after unlock. */
     player.setPart = function (name, cfg) {
       o.parts = Object.assign({}, o.parts, { [name]: cfg });
@@ -215,5 +258,5 @@
     return player;
   }
 
-  return { version: VERSION, create };
+  return { version: VERSION, create, prefetch, DEFAULTS: Object.freeze(Object.assign({}, DEFAULTS)) };
 });

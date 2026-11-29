@@ -262,6 +262,9 @@ function vrange(){if(tonal())return [N('A3').s,N('B5').s];const ss=cf().map(x=>x
 const player=window.DojoAudio?DojoAudio.create({base:'vendor/dojo-shared/audio/',volume:0.7,
   parts:{cf:{program:0,pan:-0.3},cp:{program:0,pan:0.3}}}):null;
 let playCancels=[];
+// 起動のあと、落ち着いてから SoundFont と wasm を先に読む(利用者の操作は要らない)。初めての再生から、発振器でなくピアノで鳴る。
+// データ節約の設定と file:// では読まない(DojoAudio.prefetch が判断する)。読み終わる前に鳴らしたときは、今までどおり発振器から始まる
+if(player&&player.prefetch)setTimeout(()=>{try{player.prefetch().catch(()=>{});}catch(e){}},1500);
 // unlock() creates the AudioContext synchronously, so calling this inside a click or key handler
 // satisfies the browsers' autoplay rule; later calls resume a suspended context.
 function ensureAudio(){if(!player)return false;player.unlock();return player.state!=='silent'&&player.state!=='idle';}

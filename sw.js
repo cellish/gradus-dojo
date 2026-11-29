@@ -1,12 +1,14 @@
 // Gradus 対位法ドリル — service worker
 // アプリを更新したら CACHE の番号を上げてください。古いキャッシュは自動で削除されます。
-const CACHE = 'gradus-v29';
+const CACHE = 'gradus-v30';
 const FONT_CACHE = 'gradus-fonts';
 // The SoundFont and synth.wasm (several MB) live in their own cache, so raising CACHE does not fetch
 // them again. They are cached the first time sound is played, not at install. When their content
 // changes, dojo-shared gives them a new file name (audio/docs/DESIGN.md 2.5).
 const AUDIO_CACHE = 'gradus-audio';
 const AUDIO_ASSETS = '/vendor/dojo-shared/audio/assets/';
+// audio 0.2.0 から素材のファイル名に番号が付いた(synth-1.wasm など)。古い名前は、キャッシュに残っていれば消す
+const OLD_AUDIO = ['synth.wasm', 'dojo-basic.sf2'];
 const SHELL = [
   './',
   './index.html',
@@ -55,6 +57,8 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== FONT_CACHE && k !== AUDIO_CACHE).map((k) => caches.delete(k))))
+      .then(() => caches.open(AUDIO_CACHE))
+      .then((c) => c.keys().then((reqs) => Promise.all(reqs.filter((r) => OLD_AUDIO.some((n) => new URL(r.url).pathname.endsWith('/' + n))).map((r) => c.delete(r)))))
       .then(() => self.clients.claim())
   );
 });
