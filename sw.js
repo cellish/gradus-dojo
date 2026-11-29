@@ -1,7 +1,12 @@
 // Gradus 対位法ドリル — service worker
 // アプリを更新したら CACHE の番号を上げてください。古いキャッシュは自動で削除されます。
-const CACHE = 'gradus-v27';
+const CACHE = 'gradus-v28';
 const FONT_CACHE = 'gradus-fonts';
+// The SoundFont and synth.wasm (several MB) live in their own cache, so raising CACHE does not fetch
+// them again. They are cached the first time sound is played, not at install. When their content
+// changes, dojo-shared gives them a new file name (audio/docs/DESIGN.md 2.5).
+const AUDIO_CACHE = 'gradus-audio';
+const AUDIO_ASSETS = '/vendor/dojo-shared/audio/assets/';
 const SHELL = [
   './',
   './index.html',
@@ -26,6 +31,11 @@ const SHELL = [
   './js/drills.js',
   './js/lessons.js',
   './js/score.js',
+  './js/playback.js',
+  './vendor/dojo-shared/audio/src/schedule.js',
+  './vendor/dojo-shared/audio/src/osc.js',
+  './vendor/dojo-shared/audio/src/audio.js',
+  './vendor/dojo-shared/audio/src/worklet.js',
   './vendor/vexflow-bravura.js',
   './js/app.js',
   './js/worker.js',
@@ -42,7 +52,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== FONT_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== FONT_CACHE && k !== AUDIO_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -66,6 +76,20 @@ self.addEventListener('fetch', (e) => {
 
   if (url.origin !== location.origin) return;
 
+  // Audio assets: cache first, stored on first use (see AUDIO_CACHE)
+  if (url.pathname.includes(AUDIO_ASSETS)) {
+    e.respondWith(
+      caches.open(AUDIO_CACHE).then(async (c) => {
+        const hit = await c.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) c.put(req, res.clone());
+        return res;
+      })
+    );
+    return;
+  }
+
   // ページ本体: ネットワーク優先(更新をすぐ反映)、オフライン時はキャッシュ。
   // cache: 'no-cache' でブラウザの HTTP キャッシュを必ず再検証させる(ネットワーク優先でも、HTTP キャッシュの古いものが返ることがあるため)。
   // navigate の Request には init を付けられない形があるので、URL から取り直す(同じサイトの静的なファイルなので、ほかのヘッダーは要らない)
@@ -80,8 +104,8 @@ self.addEventListener('fetch', (e) => {
 
   // それ以外(JS・CSS・アイコンなど)もネットワーク優先にし、取れたものでキャッシュを更新する。
   // キャッシュ優先だと、CACHE の番号を上げ忘れたとき、新しい index.html と古い JS が組み合わさって動いてしまう。
-  // JS・CSS(Worker と importScripts を含む)は cache: 'no-cache' で HTTP キャッシュを再検証させる(古い JS が返らないように)
-  const revalidate = ['script', 'style', 'worker'].includes(req.destination);
+  // JS・CSS(Worker と importScripts、DojoAudio の worklet を含む)は cache: 'no-cache' で HTTP キャッシュを再検証させる(古い JS が返らないように)
+  const revalidate = ['script', 'style', 'worker', 'audioworklet'].includes(req.destination);
   e.respondWith(
     fetch(req, revalidate ? { cache: 'no-cache' } : undefined)
       .then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; })

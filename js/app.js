@@ -255,37 +255,30 @@ function vrange(){if(tonal())return [N('A3').s,N('B5').s];const ss=cf().map(x=>x
   const lo=state.above?mn-2:mn-11,hi=state.above?mx+11:mx+2;return [Math.max(SMIN+1,lo),Math.min(SMAX,hi)];}
 
 /* ================= audio ================= */
-let ac=null,master=null,active=[],timers=[];
-function ensureAudio(){
-  try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;ac=new C();
-      master=ac.createGain();master.gain.value=0.55;const comp=ac.createDynamicsCompressor();master.connect(comp);comp.connect(ac.destination);}
-    if(ac.state==='suspended')ac.resume();return true;}catch(e){return false;}
-}
-const freq=n=>440*Math.pow(2,(midi(n)-69)/12);
-function tone(f,t,dur,pan){
-  const o1=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),g2=ac.createGain(),lp=ac.createBiquadFilter();
-  o1.type='triangle';o1.frequency.value=f;o2.type='sine';o2.frequency.value=f*2;g2.gain.value=0.22;
-  lp.type='lowpass';lp.frequency.value=2400;o1.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(g);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.24,t+0.03);g.gain.setTargetAtTime(0.17,t+0.05,0.25);
-  g.gain.setTargetAtTime(0,t+Math.max(0.06,dur-0.06),0.04);
-  if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(master);}else g.connect(master);
-  o1.start(t);o2.start(t);o1.stop(t+dur+0.3);o2.stop(t+dur+0.3);active.push(o1,o2);
-}
-function stopAll(){active.forEach(o=>{try{o.stop();}catch(e){}});active=[];}
-function playSlot(i,dur=0.9){if(!ensureAudio()||state.playing)return;stopAll();const t=ac.currentTime+0.02,s=curS[i];
-  tone(freq(cf()[s.m]),t,dur,-0.3);if(curV[i])tone(freq(curV[i]),t,dur,0.3);}
-function playCols(cols){if(!ensureAudio()||state.playing)return;stopAll();const t0=ac.currentTime+0.03,d=0.7;
-  cols.forEach((i,k)=>{tone(freq(cf()[curS[i].m]),t0+k*d,d*0.95,-0.3);if(curV[i])tone(freq(curV[i]),t0+k*d,d*0.95,0.3);});}
+// Sound comes from the shared DojoAudio (vendor/dojo-shared/audio/): a piano SoundFont, or DojoAudio's own
+// oscillators when the SoundFont cannot be used (file://, a page on Claude, or while it is still loading).
+// The cantus and the counterpoint stay slightly left and right, as two parts with their own pan.
+// The note lists come from playback.js (GP), so their times are tested in Node.
+const player=window.DojoAudio?DojoAudio.create({base:'vendor/dojo-shared/audio/',volume:0.7,
+  parts:{cf:{program:0,pan:-0.3},cp:{program:0,pan:0.3}}}):null;
+let playCancels=[];
+// unlock() creates the AudioContext synchronously, so calling this inside a click or key handler
+// satisfies the browsers' autoplay rule; later calls resume a suspended context.
+function ensureAudio(){if(!player)return false;player.unlock();return player.state!=='silent'&&player.state!=='idle';}
+function stopAll(){if(player)player.stop();}
+function playSlot(i,dur=0.9){if(!ensureAudio()||state.playing)return;stopAll();
+  player.schedule(GP.dyad(cf()[curS[i].m],curV[i],dur),player.now()+0.02);}
+function playCols(cols){if(!ensureAudio()||state.playing)return;stopAll();
+  player.schedule(GP.cols(cf(),curS,curV,cols),player.now()+0.03);}
 function playAll(override){
   if(state.playing){stopPlayback();return;}
   if(!ensureAudio())return;stopAll();
-  const V=override||curV,q=60/+$('#tempo').value,v=$('#voiceSel').value,c=cf(),n=c.length,t0=ac.currentTime+0.1;
+  const r=GP.piece(cf(),curS,override||curV,{...GP.PRACTICE,beat:60/+$('#tempo').value,voices:$('#voiceSel').value}),at=player.now()+0.1;
+  player.schedule(r.events,at);
   state.playing=true;
-  if(v!=='cp')c.forEach((note,m)=>tone(freq(note),t0+m*4*q,m===n-1?6*q:4*q*0.98,-0.3));
-  curS.forEach((s,i)=>{const ts=t0+(s.m*4+s.b)*q;
-    if(v!=='cf'&&V[i]&&s.tiedFrom==null){let dur=s.dur;if(s.tieTo!=null)dur+=curS[s.tieTo].dur;tone(freq(V[i]),ts,(s.m===n-1?6:dur)*q*0.96,0.3);}
-    timers.push(setTimeout(()=>markPlaying(i),Math.max(0,(ts-ac.currentTime)*1000)));});
-  timers.push(setTimeout(()=>stopPlayback(false),(t0+n*4*q+0.8-ac.currentTime)*1000));
+  // The cursor follows the audio clock (player.at), not setTimeout from now, so it stays with the sound.
+  playCancels=r.marks.map(m=>player.at(at+m.t,()=>markPlaying(m.i)));
+  playCancels.push(player.at(at+r.end,()=>stopPlayback(false)));
   render();
 }
 function markPlaying(i){
@@ -294,7 +287,7 @@ function markPlaying(i){
   r.setAttribute('x',geo.slotL[i]+2);r.setAttribute('width',Math.max(6,geo.slotR[i]-geo.slotL[i]-4));r.removeAttribute('visibility');
   followStaff();
 }
-function stopPlayback(cut=true){timers.forEach(clearTimeout);timers=[];if(cut)stopAll();state.playing=false;state.playSlot=-1;render();}
+function stopPlayback(cut=true){playCancels.forEach(c=>c());playCancels=[];if(cut)stopAll();state.playing=false;state.playSlot=-1;render();}
 
 /* ================= drawing ================= */
 function noteSVG(n,x,cls,dur,stem,hideAcc){
@@ -928,12 +921,9 @@ function playSnippet(){
   playScore(q.score,snippetVals(q.score,drill.answered!=null),q.play==='dyad');
 }
 function playScore(sc,vals,dyad){
-  if(!ensureAudio())return;stopAll();const t0=ac.currentTime+0.05;
-  if(dyad){tone(freq(sc.cf[0]),t0,1.8,-0.3);if(vals[0])tone(freq(vals[0]),t0,1.8,0.3);return;}
-  const bt=60/Math.max(60,Math.min(160,+$('#tempo').value||96)),n=sc.cf.length;
-  sc.cf.forEach((c,m)=>tone(freq(c),t0+m*4*bt,(m===n-1?5:4)*bt*0.97,-0.3));
-  sc.slots.forEach((s,i)=>{if(!vals[i]||s.tiedFrom!=null)return;let d=s.dur;if(s.tieTo!=null)d+=sc.slots[s.tieTo].dur;
-    tone(freq(vals[i]),t0+(s.m*4+s.b)*bt,(s.m===n-1?5:d)*bt*0.95,0.3);});
+  if(!ensureAudio())return;stopAll();const t0=player.now()+0.05;
+  if(dyad){player.schedule(GP.dyad(sc.cf[0],vals[0],1.8),t0);return;}
+  player.schedule(GP.piece(sc.cf,sc.slots,vals,{...GP.EXCERPT,beat:GP.excerptBeat($('#tempo').value)}).events,t0);
 }
 async function newDrill(id){
   if(id)drill.id=id;drill.q=null;drill.answered=null;drill.loading=true;const tk=++drill.token;render();

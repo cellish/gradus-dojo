@@ -24,6 +24,7 @@
 node test/engine.test.js        # 計算部のテスト(約35秒。判定の記録 test/baseline/ との照合を含む)
 node test/tonal.test.js         # 調性版(js/tonal.js)のテスト
 node test/exchange.test.js      # MusicXML の書き出し・読み込み(js/exchange.js)のテスト
+node test/playback.test.js      # 再生する音の列(js/playback.js)と、DojoAudio の予約の部品に通したときの時刻
 python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)配信し、ブラウザで確かめる
 ```
 
@@ -36,7 +37,7 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 ## ファイル構成
 
 スクリプトは `<script src>` で順に読み込む普通のスクリプトで、モジュール(import/export)ではない。
-`index.html` の読み込み順が依存関係: `vendor/vexflow-bravura.js` → 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/app.js`。
+`index.html` の読み込み順が依存関係: `vendor/vexflow-bravura.js` → 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/playback.js` → 音源(`vendor/dojo-shared/audio/` の `src/schedule.js` → `src/osc.js` → `src/audio.js`。`src/worklet.js` は音源が読む) → `js/app.js`。
 
 | ファイル | 中身 |
 |---|---|
@@ -47,18 +48,21 @@ python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)�
 | `js/lessons.js` | 「学ぶ」タブの教材(純粋)。`GL.LESSONS`(解説・模範例・悪い例・誘導付き課題)、`build`(譜例を組み立てる)。模範例の出典と書き起こしは `docs/FUX-EXAMPLES.md`。 |
 | `js/worker.js` | `engine.js`・`drills.js` を読み込み、重い計算(solve・genCF・question・cfSolvable・drill)を別スレッドで行う。 |
 | `js/score.js` | 楽譜の浄書(VexFlow 5)。`GScore.engrave(model)` が SVG の中身と座標 `geo` を返す。 |
-| `js/app.js` | 画面・操作・保存(localStorage)・音(Web Audio)・MIDI。`state`、`render`、各パネルの描画、イベント。版(`state.edition`: `strict`|`tonal`)で、判定 `judgeNow`(engine / tonal の `analyze`)・下書き `drafts()`・記録 `hist()`・集計 `stats()` を切り替える。調性版は「練習」「記録」だけ。版は URL の `?ed=tonal`・`#ed=tonal` でも選べる。 |
+| `js/playback.js` | 再生する音の列(純粋)。`GP.piece`(練習の全体・ドリルと「学ぶ」の抜粋。再生位置の印 `marks` と終わり `end` も)・`dyad`(1音)・`cols`(指摘の位置を順に)が `DojoAudio` の形 `{t, midi, dur, part}`(秒。パート `cf`・`cp`)を返す。 |
+| `js/app.js` | 画面・操作・保存(localStorage)・音(`DojoAudio` の player に `GP` の列を渡す)・MIDI。`state`、`render`、各パネルの描画、イベント。版(`state.edition`: `strict`|`tonal`)で、判定 `judgeNow`(engine / tonal の `analyze`)・下書き `drafts()`・記録 `hist()`・集計 `stats()` を切り替える。調性版は「練習」「記録」だけ。版は URL の `?ed=tonal`・`#ed=tonal` でも選べる。 |
 | `css/app.css` | 見た目。色はすべて `:root` のトークン(ライト)と `prefers-color-scheme: dark` / `[data-theme]` の上書き。 |
 | `vendor/` | VexFlow 5.0.0(リハモ道場と同じファイル。編集しない)とライセンス文。 |
 | `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
+| `vendor/dojo-shared/audio/` | 道場シリーズの共通の音源 `DojoAudio` のコピー(下の「音源」)。**編集しない。** |
 | `THIRD_PARTY_NOTICES.md` | 同梱・利用している他者の著作物。ライブラリやフォントを足したらここにも書く。 |
 | `test/engine.test.js` | 計算部のテスト。`node test/engine.test.js`。 |
 | `test/exchange.test.js` | MusicXML の書き出し・読み込みのテスト。`node test/exchange.test.js`。 |
+| `test/playback.test.js` | 再生する音の列のテスト。`node test/playback.test.js`。 |
 | `test/tonal.test.js` | 調性版のテスト。`node test/tonal.test.js`。`test/tonal-solutions.json`(課題 × 第1〜5類の「誤り」なしの解答例。`node tools/tonal-solve.js > test/tonal-solutions.json` で作る。約3分)を判定し直す。 |
 | `docs/legacy/gradus-v5.html` | 分割前の1ファイル版(v5)。参照用。編集しない。 |
 | `STATUS.md`・`PLAN.md` | 現状のスナップショット / 未完了の作業と未決の全件。 |
 | `docs/` | `DESIGN.md`(設計の決定)、`FUX-EXAMPLES.md`(模範例の書き起こし)、`INVENTORY.md`(部品の棚卸し)。アプリからはリンクしない。 |
-| `sw.js`・`manifest.webmanifest`・`icons/` | PWA。同じサイトのファイルはネットワーク優先(オフライン時だけキャッシュ)。アプリのファイルを変えたら `sw.js` の `CACHE` の番号を上げ、新しいファイルは `SHELL` に足す。 |
+| `sw.js`・`manifest.webmanifest`・`icons/` | PWA。同じサイトのファイルはネットワーク優先(オフライン時だけキャッシュ。音源の `assets/` だけは別のキャッシュにキャッシュ優先。下の「音源」)。アプリのファイルを変えたら `sw.js` の `CACHE` の番号を上げ、新しいファイルは `SHELL` に足す。 |
 | `tools/shot.py` | スクリーンショット(1280/390px、ライト/ダーク)。 |
 | `LICENSE` | 著作権表示(All rights reserved)。 |
 
@@ -110,6 +114,14 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 - **コアのコピーは直接編集しない。直すときは `dojo-shared` で直して版を上げ、コピーし直す。** アプリの都合はコアの外(engine.js の包み)で吸収する。
 - 取り込み直す手順: `dojo-shared/core/` の `VERSION`・`CHANGELOG.md`・`src/`(`src/rules/` を含む。`.gitkeep` などは要らない)・`data/chord-qualities.js` と `.json`・`data/rulesets/` の `strict-2v`・`tonal-2v`(`.js` と `.json`)を `vendor/dojo-shared/core/` に上書きでコピー → 新しく読み込むファイルを `index.html`・`js/worker.js` の `importScripts`・`sw.js` の `SHELL` に足す → `sw.js` の `CACHE` を上げる → `node test/engine.test.js` と画面の確認。コピーとアプリの変更は、dojo-shared の変更とは別のコミット。
 - コアの版で何が変わったかは `vendor/dojo-shared/core/CHANGELOG.md`。判定結果が変わる版(MINOR が上がる)では、変わった判定を作者が確認してから取り込む。
+
+## 音源(dojo-shared audio)
+
+- 使っている版: **audio 0.1.1**(`vendor/dojo-shared/audio/VERSION`)。設計は親フォルダの `dojo-shared/audio/docs/DESIGN.md`。
+- `app.js` の `player`(`DojoAudio.create`。パート `cf`・`cp` はピアノで定位 −0.3・+0.3)。音を出す操作の中で `ensureAudio()`(= `player.unlock()`)を呼ぶ。鳴らす前に `stopAll()`(= `player.stop()`)、列は `GP` で作って `player.schedule(列, 時刻)`。再生位置の表示と再生の終わりは `player.at`。
+- SoundFont を使えないとき(`file://`・Claude上のページ・初めての読み込みの間)は `DojoAudio` の発振器で鳴る。読み込みの間に始めた再生は、その時点で送った音が発振器で鳴り、続きは SoundFont になる。
+- `sw.js`: `vendor/dojo-shared/audio/assets/` の下は別のキャッシュ `gradus-audio` にキャッシュ優先(初めて鳴らしたときに入れる)。`src/` の JS は他の JS と同じくネットワーク優先で `SHELL` に入れる(`worklet.js` も)。
+- 取り込み直す手順: `dojo-shared/audio/` の `VERSION`・`CHANGELOG.md`・`src/`・`assets/` を `vendor/dojo-shared/audio/` に上書きでコピー → `sw.js` の `CACHE` を上げる(`assets/` のファイル名が変わったら、古い名前は `gradus-audio` に残るので、そのときは消し方も考える) → `node test/playback.test.js` と、ブラウザで再生・止める・1音・オフラインでの再読み込み。dojo-shared の `audio/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。
 
 ## 文言の決まり
 
