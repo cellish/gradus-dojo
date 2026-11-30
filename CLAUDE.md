@@ -25,7 +25,7 @@ node test/engine.test.js        # 計算部のテスト(約35秒。判定の記�
 node test/tonal.test.js         # 調性版(js/tonal.js)のテスト
 node test/exchange.test.js      # MusicXML の書き出し・読み込み(js/exchange.js)のテスト
 node test/playback.test.js      # 再生する音の列(js/playback.js)と、DojoAudio の予約の部品に通したときの時刻
-python3 -m http.server 8000   # 別ターミナルで(リポジトリ直下で)配信し、ブラウザで確かめる
+python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移って実行(キャッシュさせない)。http://localhost:8123/gradus-dojo/ をブラウザで開いて確かめる
 ```
 
 - テストが通らないコミットは作らない。
