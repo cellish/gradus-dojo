@@ -37,7 +37,7 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 ## ファイル構成
 
 スクリプトは `<script src>` で順に読み込む普通のスクリプトで、モジュール(import/export)ではない。
-`index.html` の読み込み順が依存関係: 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → 浄書の部品(`vendor/dojo-shared/engrave/` の `vendor/vexflow-bravura.js` → `src/geo.js` → `src/engrave.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/playback.js` → 音源(`vendor/dojo-shared/audio/` の `src/schedule.js` → `src/osc.js` → `src/audio.js`。`src/worklet.js` は音源が読む) → `js/app.js`。
+`index.html` の読み込み順が依存関係: 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → 浄書の部品(`vendor/dojo-shared/engrave/` の `vendor/vexflow-bravura.js` → `src/geo.js` → `src/engrave.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/playback.js` → 音源(`vendor/dojo-shared/audio/` の `src/schedule.js` → `src/osc.js` → `src/audio.js`。`src/worklet.js` は音源が読む) → UI 基盤(`vendor/dojo-shared/ui/` の `src/i18n.js` → `src/bind.js` → `src/store.js` → `src/pwa.js`) → `js/app.js`。`vendor/dojo-shared/ui/src/theme.js` だけは `<head>` で読み、その場でテーマを決める(ちらつかないように)。
 
 | ファイル | 中身 |
 |---|---|
@@ -51,9 +51,10 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 | `js/playback.js` | 再生する音の列(純粋)。`GP.piece`(練習の全体・ドリルと「学ぶ」の抜粋。再生位置の印 `marks` と終わり `end` も)・`dyad`(1音)・`cols`(指摘の位置を順に)が `DojoAudio` の形 `{t, midi, dur, part}`(秒。パート `cf`・`cp`)を返す。 |
 | `js/app.js` | 画面・操作・保存(localStorage)・音(`DojoAudio` の player に `GP` の列を渡す)・MIDI。`state`、`render`、各パネルの描画、イベント。版(`state.edition`: `strict`|`tonal`)で、判定 `judgeNow`(engine / tonal の `analyze`)・下書き `drafts()`・記録 `hist()`・集計 `stats()` を切り替える。調性版は「練習」「記録」だけ。版は URL の `?ed=tonal`・`#ed=tonal` でも選べる。 |
 | `css/app.css` | 見た目。色はすべて `:root` のトークン(ライト)と `prefers-color-scheme: dark` / `[data-theme]` の上書き。 |
-| `vendor/` | 共有部品のコピー(下の3行)と、VexFlow・Bravura・Academico のライセンス文(VexFlow 本体は `vendor/dojo-shared/engrave/vendor/` に移った)。 |
+| `vendor/` | 共有部品のコピー(下の4行)と、VexFlow・Bravura・Academico のライセンス文(VexFlow 本体は `vendor/dojo-shared/engrave/vendor/` に移った)。 |
 | `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
 | `vendor/dojo-shared/audio/` | 道場シリーズの共通の音源 `DojoAudio` のコピー(下の「音源」)。**編集しない。** |
+| `vendor/dojo-shared/ui/` | 道場シリーズの UI 基盤 `DojoUI` のコピー(下の「UI 基盤」)。**編集しない。** |
 | `vendor/dojo-shared/engrave/` | 道場シリーズの浄書の部品 `DojoEngrave` のコピー(engrave 0.1.0。VexFlow 5.0.0 を `vendor/` に含む)。**編集しない。** 直すときは dojo-shared で直して版を上げ、写し直す。写し直したら dojo-shared の `engrave/tools/parity/` の GR の比較と、前後のスクリーンショットの比較(`overview/tools/pixdiff.py`)を走らせる。 |
 | `THIRD_PARTY_NOTICES.md` | 同梱・利用している他者の著作物。ライブラリやフォントを足したらここにも書く。 |
 | `test/engine.test.js` | 計算部のテスト。`node test/engine.test.js`。 |
@@ -63,7 +64,8 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 | `docs/legacy/gradus-v5.html` | 分割前の1ファイル版(v5)。参照用。編集しない。 |
 | `STATUS.md`・`PLAN.md` | 現状のスナップショット / 未完了の作業と未決の全件。 |
 | `docs/` | `DESIGN.md`(設計の決定)、`FUX-EXAMPLES.md`(模範例の書き起こし)、`INVENTORY.md`(部品の棚卸し)。アプリからはリンクしない。 |
-| `sw.js`・`manifest.webmanifest`・`icons/` | PWA。同じサイトのファイルはネットワーク優先(オフライン時だけキャッシュ。音源の `assets/` だけは別のキャッシュにキャッシュ優先。下の「音源」)。アプリのファイルを変えたら `sw.js` の `CACHE` の番号を上げ、新しいファイルは `SHELL` に足す。 |
+| `sw.js`・`manifest.webmanifest`・`icons/` | PWA。`sw.js` は設定(`self.DOJO_SW`)だけで、中身は UI 基盤の雛形(`importScripts`)。同じサイトのファイルはネットワーク優先(オフライン時だけキャッシュ。音源の `assets/` だけは別のキャッシュにキャッシュ優先。下の「音源」)。アプリのファイルを変えたら `sw.js` の `version` を上げ、新しいファイルは `shell` に足す。 |
+| `tools/storage-check.py` | 保存の比較(UI 基盤に載せ替える前の版 `dc75707` が作った保存データ `test/fixtures/storage/` と、読み込み・書き出し・保存の文字列が同じか。`--old` で前の版でも開き直す)。保存にかかわる所を変えたら走らせる。 |
 | `tools/shot.py` | スクリーンショット(1280/390px、ライト/ダーク)。 |
 | `LICENSE` | 著作権表示(All rights reserved)。 |
 
@@ -87,9 +89,9 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 `err` は規則違反、`warn` は注意(様式上の推奨)。採点は `grade(r, ctx)`(授業用の罰点表: 規則ごとに3・2・1点、`POINTS`。3度・6度の連続は累進、完全協和の使いすぎは全体減点)。合格 = 書き終えていて `err` が0。
 
 **5. 保存。**
-localStorage キー `gradus-v3`、構造 `{drafts, prefs, history, stats, cfs, cfSeq, drillStats}`(`prefs` に判定の基準 `levels`・拡大率 `zoom` も入る)。読み込みは `readStore`(engine.js): `gradus-v3` が無ければ `gradus-v2` を読んで規則 id を新しいものに直し(`migrateIds`)、`gradus-v3` に書く。**`gradus-v2` は書き換えず消さない**(古い版に戻しても設定が残るように。D25)。書き出した記録(`format` 3)の読み込みも `migrateIds` を通す(format 2 以前は旧 id)。旧 `gradus-drafts-v1` は読み込み時に移行。**構造を変えるときは移行処理を書き、書き出し/読み込み(`exportJSON`・`importFrom`)も合わせる。**
+localStorage キー `gradus-v3`、構造 `{drafts, prefs, history, stats, cfs, cfSeq, drillStats}`(`prefs` に判定の基準 `levels`・拡大率 `zoom` も入る)。読み書きは UI 基盤の `DojoUI.createStore`(T67。`mainStore`・`tonalStore`。`store`・`tstore` はアプリのデータのままで、`persist()` のたびに渡す)。`gradus-v3` が無ければ `gradus-v2` を読み、規則 id を新しいものに直して(`migrateIds`。`readStore` と同じ結果)、`gradus-v3` に書く。**`gradus-v2` は書き換えず消さない**(古い版に戻しても設定が残るように。D25)。書き出した記録(`format` 3)の読み込みも `migrateIds` を通す(format 2 以前は旧 id)。旧 `gradus-drafts-v1` は読み込み時に移行。**構造を変えるときは移行処理を書き、書き出し/読み込み(`exportJSON`・`importFrom`)も合わせる。**
 **調性版**(段階7a)の下書き・記録・判定の基準は別のキー `gradus-tonal-v1`(`{drafts, prefs:{sp, task, levels}, history, stats}`。下書きの鍵は `類-課題id`)に置き、`gradus-v3` の構造は変えない(版の選択 `prefs.edition` だけを足した。古い版は読まない)。`gradus-tonal-v1` は調性版を使うまで作らない。書き出した記録は `tonal` に調性版の記録を入れる(`format` 3 のまま)。調性版の記録が無い記録を読み込んだときは、今の調性版の記録を残す。
-保存のたびに `persist()`(書き込みは400msにまとめ、ページを閉じるときに書き切る。すぐ書く必要があるときは `persistNow()`)。保存データ・読み込んだデータは `normStore()` が1項目ずつ検査するので、項目を足したらそこにも検査を足す。`state` の変更で Undo に残すものは `commit(snapshot)` を通す。
+保存のたびに `persist()`(書き込みは400msにまとめ、ページを閉じるときに書き切る。どちらも `createStore` がする。すぐ書く必要があるときは `persistNow()`)。書き出しは `DojoUI.backup.make`(形は前と同じ)。テーマの選択は別のキー `dojo.gradus.theme.v1`(`DojoUI.theme`。新しいキーなので命名の決まりに従う、B8)。保存を変えたら `tools/storage-check.py` も走らせる。保存データ・読み込んだデータは `normStore()` が1項目ずつ検査するので、項目を足したらそこにも検査を足す。`state` の変更で Undo に残すものは `commit(snapshot)` を通す。
 
 **6. 重い計算は Worker。**
 `task(type, args, chan)` が Promise を返す(`solve`・`genCF`・`question`・`cfSolvable`・`drill`)。`chan`(`'drill'`・`'review'`)を付けると、同じ `chan` の古い依頼は Worker ごと打ち切られ、reject される(呼ぶ側は try/catch で受ける)。Worker が作れない環境では本体スレッドで同じ関数を実行する。新しい重い処理は `worker.js` の `TASKS` と `app.js` の `runLocal` の両方に足す。
@@ -113,7 +115,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 - **楽譜データとの変換**(engine.js の `toScore(g)`・`fromScore(score)`。T26): GR の形 `{sp, cf, above, cp, rhythm, ties}` ⇔ コアの楽譜データ(dojo-score/1)。保存形式 `gradus-v3` は変えない。4/4・4分音符 = 1、対旋律はスロットごとの Event(休符と空の optRest は `[]`、未入力は `null`、タイで続く側は `tieFrom`)、定旋律は小節ごとの全音符。元の `sp`・`rhythm`・`ties` は `meta.gradus` に入れる(配列は音の並びだけでは元に戻らない所があるため)。`meta.gradus` が無い楽譜(MusicXML から読んだものなど)は音の並びから類・リズム型・タイを決める(第2類とタイの無い第4類のように音の並びが同じものは小さい類になる)。`cp` のうち書けないスロットの値は運ばない。`chord.js`・`key.js`・`musicxml.js` も読み込む(`score.js` の `columns` が和音と調を使う。`musicxml.js` は段階7a の書き出し・読み込み用)
 - 規則 id はコアと同じ(`contrary`・`leap`・`ambitus` など)。旧 id は ruleset の `legacyId` にあり、`RENAMED`(engine.js)が保存データの移行に使う。
 - **コアのコピーは直接編集しない。直すときは `dojo-shared` で直して版を上げ、コピーし直す。** アプリの都合はコアの外(engine.js の包み)で吸収する。
-- 取り込み直す手順: `dojo-shared/core/` の `VERSION`・`CHANGELOG.md`・`src/`(`src/rules/` を含む。`.gitkeep` などは要らない)・`data/chord-qualities.js` と `.json`・`data/rulesets/` の `strict-2v`・`tonal-2v`(`.js` と `.json`)を `vendor/dojo-shared/core/` に上書きでコピー → 新しく読み込むファイルを `index.html`・`js/worker.js` の `importScripts`・`sw.js` の `SHELL` に足す → `sw.js` の `CACHE` を上げる → `node test/engine.test.js` と画面の確認。コピーとアプリの変更は、dojo-shared の変更とは別のコミット。
+- 取り込み直す手順: `dojo-shared/core/` の `VERSION`・`CHANGELOG.md`・`src/`(`src/rules/` を含む。`.gitkeep` などは要らない)・`data/chord-qualities.js` と `.json`・`data/rulesets/` の `strict-2v`・`tonal-2v`(`.js` と `.json`)を `vendor/dojo-shared/core/` に上書きでコピー → 新しく読み込むファイルを `index.html`・`js/worker.js` の `importScripts`・`sw.js` の `shell` に足す → `sw.js` の `version` を上げる → `node test/engine.test.js` と画面の確認。コピーとアプリの変更は、dojo-shared の変更とは別のコミット。
 - コアの版で何が変わったかは `vendor/dojo-shared/core/CHANGELOG.md`。判定結果が変わる版(MINOR が上がる)では、変わった判定を作者が確認してから取り込む。
 
 ## 音源(dojo-shared audio)
@@ -122,8 +124,17 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 - `app.js` の `player`(`DojoAudio.create`。パート `cf`・`cp` はピアノで定位 −0.3・+0.3)。音を出す操作の中で `ensureAudio()`(= `player.unlock()`)を呼ぶ。鳴らす前に `stopAll()`(= `player.stop()`)、列は `GP` で作って `player.schedule(列, 時刻)`。再生位置の表示と再生の終わりは `player.at`。
 - SoundFont を使えないとき(`file://`・Claude上のページ・初めての読み込みの間)は `DojoAudio` の発振器で鳴る。読み込みの間に始めた再生は、その時点で送った音が発振器で鳴り、続きは SoundFont になる。
 - 起動の1.5秒後に `player.prefetch()` で SoundFont と wasm を先に読む(データ節約と `file://` では読まない)。素材のファイル名は番号付き(`synth-1.wasm`・`dojo-basic-1.sf2`。中身が変わったら番号が上がる)。
-- `sw.js`: `vendor/dojo-shared/audio/assets/` の下は別のキャッシュ `gradus-audio` にキャッシュ優先(読んだときに入れる)。古い名前(`OLD_AUDIO`)は activate で消す。追加のセット `dojo-organ-flute-1.sf2`(VL 用)は GR が使わないので写していない。`src/` の JS は他の JS と同じくネットワーク優先で `SHELL` に入れる(`worklet.js` も)。
-- 取り込み直す手順: `dojo-shared/audio/` の `VERSION`・`CHANGELOG.md`・`src/`・`assets/` を `vendor/dojo-shared/audio/` に上書きでコピー → `sw.js` の `CACHE` を上げる(`assets/` のファイル名が変わったら、古い名前は `gradus-audio` に残るので、そのときは消し方も考える) → `node test/playback.test.js` と、ブラウザで再生・止める・1音・オフラインでの再読み込み。dojo-shared の `audio/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。
+- `sw.js`: `vendor/dojo-shared/audio/assets/` の下は別のキャッシュ `gradus-audio` にキャッシュ優先(読んだときに入れる。UI 基盤の雛形がする)。古い名前(`oldAudio`)は activate で消す。追加のセット `dojo-organ-flute-1.sf2`(VL 用)は GR が使わないので写していない。`src/` の JS は他の JS と同じくネットワーク優先で `shell` に入れる(`worklet.js` も)。
+- 取り込み直す手順: `dojo-shared/audio/` の `VERSION`・`CHANGELOG.md`・`src/`・`assets/` を `vendor/dojo-shared/audio/` に上書きでコピー → `sw.js` の `version` を上げる(`assets/` のファイル名が変わったら、古い名前を `oldAudio` に足す) → `node test/playback.test.js` と、ブラウザで再生・止める・1音・オフラインでの再読み込み。dojo-shared の `audio/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。
+
+## UI 基盤(dojo-shared ui)
+
+- 使っている版: **ui 0.1.0**(`vendor/dojo-shared/ui/VERSION`)。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
+- 保存: `DojoUI.createStore`(上の「5. 保存」)。書き出し・読み込み: `DojoUI.backup`。
+- テーマ: 見出しの下の「配色: 自動|ライト|ダーク」(`DojoUI.theme`・`bindChoice`。D54)。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。
+- 言語: 仕組みだけ読み込み、日本語だけ(`DojoUI.i18n.init({langs: ['ja']})`。D53)。
+- sw.js: `self.DOJO_SW = {app: 'gradus', version, shell, oldAudio}` と `importScripts('vendor/dojo-shared/ui/src/sw-template.js')`。キャッシュは `gradus-v<番号>`・`gradus-audio`・`gradus-fonts` で、消すのは Gradus の古いキャッシュだけ。登録は `DojoUI.registerSW('./sw.js')`(https のときだけ)。
+- 取り込み直す手順: `dojo-shared/ui/` の `VERSION`・`CHANGELOG.md`・`src/` を `vendor/dojo-shared/ui/` に上書きでコピー → `sw.js` の `version` を上げる → テストと `tools/storage-check.py`、ブラウザでテーマ・保存・オフライン。dojo-shared の `ui/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。
 
 ## 文言の決まり
 
@@ -141,7 +152,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 - 作業は `dev` ブランチで行う。`main` は公開中の版だけにする。`main` への取り込みと push は作者が頼んだときだけ。
 - 公開のたびに版のタグ(`v1.3.0` など)を打つ。問題が出たら直前のタグに戻す。
 - 保存データ(localStorage など)の移行は新しいキーに書き、古いキーは消さずに残す(古い版に戻しても壊れないように)。
-- `sw.js` があるので、公開のたびに `CACHE` の番号を上げる。
+- `sw.js` があるので、公開のたびに `version` の番号を上げる。
 
 ## ドキュメント更新
 - 作業の終わりに STATUS.md を上書き更新（50行以内、updated を更新）

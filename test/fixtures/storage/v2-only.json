@@ -1,0 +1,83 @@
+{
+ "query": "",
+ "storage": {
+  "gradus-v2": "{\"drafts\": {\"1-dorian-above\": {\"cp\": {\"0:0\": {\"s\": 33, \"a\": 0}}, \"rhythm\": [], \"ties\": []}}, \"history\": [{\"id\": \"x\", \"sp\": 1, \"cp\": {}, \"preset\": \"カスタム\"}], \"prefs\": {\"sp\": 1, \"levels\": {\"antiparallel\": \"warn\", \"leapBig\": \"off\", \"range\": \"err\", \"hidden\": \"warn\"}}, \"stats\": {\"leapBig\": {\"n\": 2, \"nw\": 0, \"r\": 1, \"w\": 0, \"sp\": 1, \"t\": 5}, \"leap\": {\"n\": 1, \"nw\": 1, \"r\": 0, \"w\": 2, \"sp\": 3, \"t\": 9}}}"
+ },
+ "loaded": {
+  "gradus-v3": "{\"drafts\":{\"1-dorian-above\":{\"cp\":{\"0:0\":{\"s\":33,\"a\":0}},\"rhythm\":[],\"ties\":[]}},\"prefs\":{\"sp\":1,\"levels\":{\"hidden\":\"warn\",\"contrary\":\"warn\",\"leap\":\"off\",\"ambitus\":\"err\"}},\"history\":[{\"id\":\"x\",\"sp\":1,\"cp\":{},\"preset\":\"カスタム\",\"rhythm\":[],\"ties\":[]}],\"stats\":{\"leap\":{\"n\":3,\"nw\":1,\"r\":1,\"w\":2,\"sp\":3,\"t\":9}},\"cfs\":[],\"cfSeq\":0,\"drillStats\":{}}",
+  "gradus-v2": "{\"drafts\": {\"1-dorian-above\": {\"cp\": {\"0:0\": {\"s\": 33, \"a\": 0}}, \"rhythm\": [], \"ties\": []}}, \"history\": [{\"id\": \"x\", \"sp\": 1, \"cp\": {}, \"preset\": \"カスタム\"}], \"prefs\": {\"sp\": 1, \"levels\": {\"antiparallel\": \"warn\", \"leapBig\": \"off\", \"range\": \"err\", \"hidden\": \"warn\"}}, \"stats\": {\"leapBig\": {\"n\": 2, \"nw\": 0, \"r\": 1, \"w\": 0, \"sp\": 1, \"t\": 5}, \"leap\": {\"n\": 1, \"nw\": 1, \"r\": 0, \"w\": 2, \"sp\": 3, \"t\": 9}}}",
+  "gradus-tonal-v1": null,
+  "gradus-drafts-v1": null
+ },
+ "export": {
+  "app": "gradus",
+  "format": 3,
+  "data": {
+   "drafts": {
+    "1-dorian-above": {
+     "cp": {
+      "0:0": {
+       "s": 33,
+       "a": 0
+      }
+     },
+     "rhythm": [],
+     "ties": []
+    }
+   },
+   "prefs": {
+    "sp": 1,
+    "levels": {
+     "hidden": "warn",
+     "contrary": "warn",
+     "leap": "off",
+     "ambitus": "err"
+    }
+   },
+   "history": [
+    {
+     "id": "x",
+     "sp": 1,
+     "cp": {},
+     "preset": "カスタム",
+     "rhythm": [],
+     "ties": []
+    }
+   ],
+   "stats": {
+    "leap": {
+     "n": 3,
+     "nw": 1,
+     "r": 1,
+     "w": 2,
+     "sp": 3,
+     "t": 9
+    }
+   },
+   "cfs": [],
+   "cfSeq": 0,
+   "drillStats": {}
+  },
+  "tonal": {
+   "drafts": {},
+   "prefs": {
+    "sp": 1,
+    "task": "p1:C",
+    "sel": {
+     "prog": "p1",
+     "root": 0,
+     "mode": "major"
+    },
+    "levels": {}
+   },
+   "history": [],
+   "stats": {}
+  }
+ },
+ "saved": {
+  "gradus-v3": "{\"drafts\":{\"1-dorian-above\":{\"cp\":{\"0:0\":{\"s\":33,\"a\":0}},\"rhythm\":[],\"ties\":[]}},\"prefs\":{\"sp\":1,\"mode\":\"dorian\",\"above\":true,\"hint\":false,\"fb\":\"live\",\"ivMode\":\"raw\",\"levels\":{\"hidden\":\"warn\",\"contrary\":\"warn\",\"leap\":\"off\",\"ambitus\":\"err\"},\"zoom\":1.6,\"tempo\":144,\"midi\":false,\"edition\":\"strict\"},\"history\":[{\"id\":\"x\",\"sp\":1,\"cp\":{},\"preset\":\"カスタム\",\"rhythm\":[],\"ties\":[]}],\"stats\":{\"leap\":{\"n\":3,\"nw\":1,\"r\":1,\"w\":2,\"sp\":3,\"t\":9}},\"cfs\":[],\"cfSeq\":0,\"drillStats\":{}}",
+  "gradus-v2": "{\"drafts\": {\"1-dorian-above\": {\"cp\": {\"0:0\": {\"s\": 33, \"a\": 0}}, \"rhythm\": [], \"ties\": []}}, \"history\": [{\"id\": \"x\", \"sp\": 1, \"cp\": {}, \"preset\": \"カスタム\"}], \"prefs\": {\"sp\": 1, \"levels\": {\"antiparallel\": \"warn\", \"leapBig\": \"off\", \"range\": \"err\", \"hidden\": \"warn\"}}, \"stats\": {\"leapBig\": {\"n\": 2, \"nw\": 0, \"r\": 1, \"w\": 0, \"sp\": 1, \"t\": 5}, \"leap\": {\"n\": 1, \"nw\": 1, \"r\": 0, \"w\": 2, \"sp\": 3, \"t\": 9}}}",
+  "gradus-tonal-v1": null,
+  "gradus-drafts-v1": null
+ }
+}

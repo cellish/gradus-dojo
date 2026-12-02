@@ -301,13 +301,31 @@ t('saved data: migrateIds does not change its input, and reads exported records 
   assert.deepEqual(G.RENAMED,{antiparallel:'contrary',leapBig:'leap',range:'ambitus'});
 });
 t('saved data: app.js writes only gradus-v3 (and the tonal edition\'s own gradus-tonal-v1) and migrates imported records',()=>{
+  // Since T67 the writes go through the shared DojoUI.createStore: app.js itself never writes localStorage.
   const src=require('fs').readFileSync(__dirname+'/../js/app.js','utf8');
   assert(/const STORE=G\.STORE_KEY;/.test(src));
   assert(/const TSTORE='gradus-tonal-v1';/.test(src));   // the tonal edition keeps its data apart from gradus-v3 (DESIGN 4.4)
-  const writes=[...src.matchAll(/localStorage\.(setItem|removeItem)\(([^,)]+)/g)].map(m=>m[2]);
-  assert.deepEqual(writes,['STORE','TSTORE']);
-  assert(/readStore\(k=>localStorage\.getItem\(k\)\)/.test(src));
+  assert.deepEqual([...src.matchAll(/localStorage\.(setItem|removeItem)\(/g)],[]);
+  const stores=[...src.matchAll(/DojoUI\.createStore\(\{key:(\w+)(?:,legacy:\[([^\]]*)\])?/g)].map(m=>[m[1],m[2]||null]);
+  assert.deepEqual(stores,[['STORE','G.OLD_STORE_KEY'],['TSTORE',null]]);
+  assert(/normalize:d=>\{store=migrateIds\(d\);normStore\(\)/.test(src),'stored data must go through migrateIds and normStore');
   assert(/\.\.\.migrateIds\(d\)/.test(src),'importFrom must migrate old ids');
+});
+t('saved data: through DojoUI.createStore, gradus-v2 moves to gradus-v3 exactly as readStore did, and gradus-v2 stays',()=>{
+  const UI=require('../vendor/dojo-shared/ui/src/store.js');
+  const v2={drafts:{'1-dorian-above':{cp:{'0:0':{s:33,a:0}},rhythm:[],ties:[]}},history:[{id:'x',sp:1,cp:{},preset:'カスタム'}],
+    prefs:{sp:1,levels:{antiparallel:'warn',leapBig:'off',range:'err',hidden:'warn'}},stats:{leapBig:{n:2,nw:0,r:1,w:0,sp:1,t:5}}};
+  const mem={'gradus-v2':JSON.stringify(v2)},before=mem['gradus-v2'];
+  const storage={getItem:k=>(k in mem?mem[k]:null),setItem:(k,v)=>{mem[k]=String(v);}};
+  const opts={key:G.STORE_KEY,legacy:[G.OLD_STORE_KEY],storage,events:null,normalize:d=>G.migrateIds(d)};
+  const s=UI.createStore(opts);
+  assert.equal(s.from,'gradus-v2');
+  assert.equal(mem['gradus-v2'],before,'gradus-v2 must not change');
+  assert.deepEqual(JSON.parse(mem['gradus-v3']),G.readStore(k=>(k==='gradus-v2'?before:null)).data);
+  // next start reads gradus-v3 and writes nothing on load
+  const n=Object.keys(mem).length,v3=mem['gradus-v3'];
+  assert.equal(UI.createStore(opts).from,'gradus-v3');
+  assert.equal(Object.keys(mem).length,n);assert.equal(mem['gradus-v3'],v3);
 });
 t('baseline: analyze, solver, questions and drills match the record (fixed random seed and clock)',()=>{
   // Regenerate only when a rule is changed on purpose: node test/baseline/generate.js

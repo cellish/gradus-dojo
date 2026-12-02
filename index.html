@@ -16,6 +16,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Noto+Music&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap">
 <link rel="stylesheet" href="css/app.css">
+<script src="vendor/dojo-shared/ui/src/theme.js"></script>
+<script>
+// Set the chosen theme before the first paint (no flash). A new key, so it follows the naming rule (B8).
+DojoUI.theme.init({key:'dojo.gradus.theme.v1',bg:{light:'#ECEEF3',dark:'#121419'}});
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -23,7 +28,8 @@
     <header>
       <p class="eyebrow">J. J. フックス『Gradus ad Parnassum』(1725)の類別対位法</p>
       <h1>Gradus 対位法ドリル<small id="subTitle">第1類 · 1対1</small></h1>
-      <div class="edrow"><span class="lab" id="edLab">版</span><div class="seg" role="group" aria-labelledby="edLab" id="edSeg"><button type="button" data-ed="strict">厳格(フックス)</button><button type="button" data-ed="tonal">調性</button></div></div>
+      <div class="edrow"><span class="edgrp"><span class="lab" id="edLab">版</span><div class="seg" role="group" aria-labelledby="edLab" id="edSeg"><button type="button" data-ed="strict">厳格(フックス)</button><button type="button" data-ed="tonal">調性</button></div></span>
+        <span class="edgrp"><span class="lab" id="thLab">配色</span><div class="seg" role="group" aria-labelledby="thLab" id="themeSeg"><button type="button" data-v="auto">自動</button><button type="button" data-v="light">ライト</button><button type="button" data-v="dark">ダーク</button></div></span></div>
     </header>
     <nav class="tabs" role="tablist" aria-label="画面">
       <button type="button" role="tab" data-view="learn">学ぶ</button>
@@ -187,9 +193,14 @@
 <script src="vendor/dojo-shared/audio/src/schedule.js"></script>
 <script src="vendor/dojo-shared/audio/src/osc.js"></script>
 <script src="vendor/dojo-shared/audio/src/audio.js"></script>
+<script src="vendor/dojo-shared/ui/src/i18n.js"></script>
+<script src="vendor/dojo-shared/ui/src/bind.js"></script>
+<script src="vendor/dojo-shared/ui/src/store.js"></script>
+<script src="vendor/dojo-shared/ui/src/pwa.js"></script>
 <script src="js/app.js"></script>
 <script>
-if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}
+// https only, as before (not file:// nor the page inside Claude)
+DojoUI.registerSW('./sw.js');
 </script>
 </body>
 </html>

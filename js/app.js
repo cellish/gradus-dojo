@@ -7,7 +7,7 @@ const G=window.GE;
 const T=window.GT;   // 調性版(js/tonal.js)
 const X=window.GX;   // MusicXML の書き出し・読み込み(js/exchange.js)
 const {LETTERS,N,midi,nameOf,noteStr,cpy,ivName,FUX,MODES,FUX_NOTES,modeOf,SPECIES,PATTERNS,PAT_FIRST,PAT_MID,hasEighth,
-  defaultRhythm,RULES,RULE_LV,PRESETS,INJECT,buildSlots,skey,valsOf,editable,analyze,cfIssues,parseCF,migrateIds,readStore}=G;
+  defaultRhythm,RULES,RULE_LV,PRESETS,INJECT,buildSlots,skey,valsOf,editable,analyze,cfIssues,parseCF,migrateIds}=G;
 const LEFT=G.LEFT;
 const SAMPLE={'1-dorian-above':'A4 A4 B4 A4 B4 D5 C5 D5 D5 C5 D5'};
 const $=s=>document.querySelector(s);
@@ -53,9 +53,14 @@ function task(type,args,chan){
 }
 
 /* ================= storage ================= */
-// gradus-v3 だけに書く。gradus-v2(段階3a より前)は読むだけで、書き換えも消しもしない(G.readStore)
+// Saved through the shared DojoUI.createStore (QUEUE T67): it reads gradus-v3, else gradus-v2 (read only,
+// never changed or removed: D25), batches writes and flushes them when the page is hidden. The keys and
+// the stored JSON are exactly as before; `store` and `tstore` stay the app's data objects, and each
+// write hands the current object to its DojoUI store (the app replaces them on import and reset).
 const STORE=G.STORE_KEY;
-let store={drafts:{},prefs:{},history:[],stats:{},cfs:[],cfSeq:0,drillStats:{}};
+const storeDefaults=()=>({drafts:{},prefs:{},history:[],stats:{},cfs:[],cfSeq:0,drillStats:{}});
+let store=storeDefaults();
+let mainStore=null,tonalStore=null;
 // Stored and imported data are checked entry by entry: one broken entry (e.g. from a hand-edited export) must not stop the app.
 const isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const okNote=n=>isObj(n)&&Number.isInteger(n.s)&&n.s>=0&&n.s<70&&[-1,0,1].includes(n.a);
@@ -75,9 +80,13 @@ function normStore(){
   store.drillStats=isObj(store.drillStats)?Object.fromEntries(Object.entries(store.drillStats).filter(([,v])=>isObj(v)&&Number.isFinite(v.n)&&Number.isFinite(v.ok))):{};
 }
 function loadStore(){
+  // Rule ids are migrated whichever key the data came from (as G.readStore did), then checked entry by entry.
+  mainStore=DojoUI.createStore({key:STORE,legacy:[G.OLD_STORE_KEY],defaults:storeDefaults,
+    normalize:d=>{store=migrateIds(d);normStore();return store;}});
+  mainStore.onFail(storeFailed);
+  store=mainStore.data;
+  if(mainStore.from)return;
   try{
-    const {data,from}=readStore(k=>localStorage.getItem(k));
-    if(data){store=Object.assign(store,data);normStore();if(from!==STORE)persistNow();return;}
     const old=JSON.parse(localStorage.getItem('gradus-drafts-v1')||'null');
     if(old&&old.drafts){
       for(const k in old.drafts){
@@ -89,14 +98,13 @@ function loadStore(){
   }catch(e){}
 }
 // Every note entry saves the draft, and the store also carries up to 300 saved answers, so writes are batched
-// (at most one per 400 ms) and flushed when the page is hidden or closed.
-let persistT=null,persistOk=true;
-function persistNow(){
-  clearTimeout(persistT);persistT=null;
-  try{localStorage.setItem(STORE,JSON.stringify(store));if(tdirty)localStorage.setItem(TSTORE,JSON.stringify(tstore));persistOk=true;}
-  catch(e){if(persistOk){persistOk=false;toast('ブラウザに保存できませんでした(保存容量が足りない可能性があります)。記録タブの「書き出し」で控えを取ってください。');}}
-}
-function persist(){if(!persistT)persistT=setTimeout(persistNow,400);}
+// (at most one per 400 ms, DojoUI's default) and flushed when the page is hidden or closed.
+// Both stores report a failed write; one notice covers both until a write works again.
+let failShown=false;
+function storeFailed(){if(failShown)return;failShown=true;toast('ブラウザに保存できませんでした(保存容量が足りない可能性があります)。記録タブの「書き出し」で控えを取ってください。');}
+function syncStores(){mainStore.data=store;if(tdirty)tonalStore.data=tstore;}
+function persistNow(){syncStores();const ok=mainStore.saveNow()&&(!tdirty||tonalStore.saveNow());if(ok)failShown=false;}
+function persist(){syncStores();mainStore.save();if(tdirty)tonalStore.save();}
 /* 調性版の保存(D25・DESIGN 4.4): 別のキー gradus-tonal-v1 に {drafts, prefs, history, stats} を置き、gradus-v3 の構造は変えない
  * (古い版が調性版のデータを厳格版の記録と取り違えないように)。版の選択だけは gradus-v3 の prefs.edition に置く(古い版は読まない) */
 const TSTORE='gradus-tonal-v1';
@@ -116,10 +124,13 @@ function normTStore(){
     .map(e=>({...e,task:canon(e.task),key:e.sp+'-'+canon(e.task),cp:cleanCp(e.cp),rhythm:cleanArr(e.rhythm),ties:cleanArr(e.ties)}));
   tstore.stats=isObj(tstore.stats)?Object.fromEntries(Object.entries(tstore.stats).filter(([k,v])=>T.NAMES[k]&&isObj(v))):{};
 }
-function loadTStore(){try{const d=JSON.parse(localStorage.getItem(TSTORE)||'null');if(isObj(d))tstore=Object.assign(tstore,d);}catch(e){}normTStore();}
+function loadTStore(){
+  tonalStore=DojoUI.createStore({key:TSTORE,defaults:()=>({drafts:{},prefs:{},history:[],stats:{}}),
+    normalize:d=>{tstore=d;normTStore();return tstore;}});
+  tonalStore.onFail(storeFailed);
+  tstore=tonalStore.data;
+}
 let tdirty=false;   // 調性版を使うまでは gradus-tonal-v1 を作らない
-addEventListener('pagehide',()=>{if(persistT)persistNow();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&persistT)persistNow();});
 
 /* ================= cantus firmus entries ================= */
 function cfEntry(id){
@@ -1272,16 +1283,19 @@ function drawCfTools(){
 
 /* ================= export / import ================= */
 // 調性版の記録は tonal に入れる(format は 3 のまま。古い版は tonal を読まない)
-function exportJSON(){return JSON.stringify({app:'gradus',format:3,exported:new Date().toISOString(),data:store,tonal:tstore},null,1);}
+// DojoUI.backup.make writes the same text as before: {app, format, exported, data, tonal}, one-space indent.
+function exportJSON(){return DojoUI.backup.make({app:'gradus',format:3,data:store,extra:{tonal:tstore}});}
 function exportFile(){
-  const txt=exportJSON(),d=new Date(),name=`gradus-記録-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
-  try{const url=URL.createObjectURL(new Blob([txt],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);}catch(e){}
+  const txt=exportJSON();
+  DojoUI.backup.save(DojoUI.backup.fileName('gradus-記録'),txt);
   ioMode='export';ioText=txt;ioMsg='ファイルの保存が始まらない場合(Claude上のページなど)は、下のテキストをコピーして保存してください。';render();
 }
 function importFrom(text){
-  let o;try{o=JSON.parse(text);}catch(e){ioMsg='読み込めませんでした。書き出したときのテキストをそのまま貼り付けてください。';render();return;}
-  const d=o&&o.app==='gradus'&&o.data?o.data:null;
-  if(!d||typeof d!=='object'||!Array.isArray(d.history||[])){ioMsg='Gradus の記録として読み取れませんでした。';render();return;}
+  // DojoUI.backup.read checks the envelope; its message for unreadable JSON is the one Gradus used.
+  const r=DojoUI.backup.read(text,'gradus');
+  if(!r.ok&&r.error.code==='json'){ioMsg=r.error.ja;render();return;}
+  const o=r.ok?r.raw:null,d=r.ok?r.data:null;
+  if(!d||!Array.isArray(d.history||[])){ioMsg='Gradus の記録として読み取れませんでした。';render();return;}
   // 書き出した記録には規則 id(prefs.levels・stats)が入る。format 2 以前の記録は旧 id なので直す
   store={drafts:{},prefs:{},history:[],stats:{},cfs:[],cfSeq:0,drillStats:{},...migrateIds(d)};normStore();
   // 調性版の記録が無い書き出し(調性版より前の版のもの)では、今の調性版の記録を残す
@@ -1580,9 +1594,13 @@ if(navigator.requestMIDIAccess){
 }
 initWorker();
 if(window.GScore)GScore.waitFonts(()=>{GScore.clearCache();render();});
+// The score is drawn with colours read from CSS, so redraw when the theme changes (also when the OS
+// scheme flips while on 自動).
 const rethemed=()=>{if(window.GScore)GScore.clearCache();render();};
-try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',rethemed);}catch(e){}
-new MutationObserver(rethemed).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+DojoUI.theme.onChange(rethemed);
+DojoUI.bindChoice($('#themeSeg'),{get:DojoUI.theme.get,set:DojoUI.theme.set,onChange:DojoUI.theme.onChange});
+// Language: the mechanism only; the app stays in Japanese for now (D53).
+DojoUI.i18n.init({key:'dojo.gradus.lang.v1',langs:['ja'],fallback:'ja'});
 refreshCfSelect();
 loadDraft();
 clefFit=measureClefs();render();

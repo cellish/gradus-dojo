@@ -268,7 +268,10 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .mxbox textarea{width:100%;min-height:90px;font-family:"IBM Plex Mono",monospace;font-size:11px}
 .mxbox .mini{display:block;margin-top:8px}
 .crossbox{margin-top:14px;padding-top:4px;border-top:1px dashed var(--hair)}
-.edrow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.edrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
+/* Each label stays with its buttons, so on a narrow screen the theme group moves to the next line as a whole */
+.edgrp{display:inline-flex;align-items:center;gap:8px}
+.edrow .seg button{white-space:nowrap}
 .edrow .seg button{padding:4px 12px;min-height:28px}
 .tasknow{margin-top:4px;font-size:13px;color:var(--muted)}
 .tasknow b{color:var(--ink);font-weight:600}
