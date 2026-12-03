@@ -606,7 +606,7 @@ let toastT=null,toastMsg='';
 function toast(m){toastMsg=m;clearTimeout(toastT);toastT=setTimeout(()=>{toastMsg='';document.querySelectorAll('.toast').forEach(el=>{el.textContent='';});},5500);render();}
 // only: 「別の版で判定」のとき、その版だけで出る指摘に付ける印の文字(list と同じ並びの配列。無ければ印なし)
 function issueList(list,only){
-  return '<div class="issues">'+list.map((it,k)=>`<button class="issue" type="button" data-issue="${lastR.issues.indexOf(it)}"><span class="sev ${it.lv}">${it.lv==='err'?'誤り':'注意'}</span><span><span class="it-title">${it.t}</span>${only&&only[k]?`<span class="onlyed">${only[k]}</span>`:''}<span class="it-where">${where(it.cols)}</span><span class="pts">−${ptsOf(it)}</span></span><span class="it-x">${it.x}</span></button>`).join('')+'</div>';
+  return '<div class="issues">'+list.map((it,k)=>`<button class="issue" type="button" data-issue="${lastR.issues.indexOf(it)}"><span class="sev ${it.lv}">${it.lv==='err'?'誤り':'注意'}</span><span><span class="it-title">${it.t}</span>${only&&only[k]?`<span class="onlyed">${only[k]}</span>`:''}<span class="it-where"><span class="it-play" aria-hidden="true">▶</span>${where(it.cols)}</span><span class="pts">−${ptsOf(it)}</span></span><span class="it-x">${it.x}</span></button>`).join('')+'</div>';
 }
 function scoreOf(r){const e=r.issues.filter(x=>x.lv==='err').length,w=r.issues.length-e,g=tonal()?T.grade(r):G.grade(r,ctx());return {e,w,g};}
 const ptsOf=x=>tonal()?T.pointsOf(x):x.id==='run'?Math.max(1,x.cols.length-3):(G.POINTS[x.id]||1);
@@ -638,7 +638,7 @@ function drawPracticePanel(r){
   else h+=`<div class="btnrow"><button class="btn primary" type="button" id="saveBtn">この解答を保存</button><button class="btn" type="button" id="crossBtn" aria-pressed="${state.cross}" title="もう一方の版の規則で、同じ解答を判定し直します">${state.cross?'別の版の判定を閉じる':`${tonal()?'厳格版':'調性版'}で判定し直す`}</button><button class="btn" type="button" id="mxBtn" aria-pressed="${!!mx.mode}" title="解答を MusicXML で書き出す・読み込む(MuseScore などの楽譜ソフトとの受け渡し)">MusicXML…</button></div>`+mxBox();
   h+=`<dl class="stats"><div><dt>拍頭での反行の割合</dt><dd>${st.moves?Math.round(st.contra/st.moves*100)+'%':'―'}</dd></div><div><dt>途中の拍頭の完全協和</dt><dd>${st.perf}回</dd></div><div><dt>${tonal()?'ソプラノ':'対旋律'}の音域</dt><dd>${st.span?st.span+'度':'―'}</dd></div><div><dt>跳躍(3度以上)</dt><dd>${st.leaps}回</dd></div></dl>`;
   if(judge){
-    h+=`<h2>指摘<span>${r.issues.length}件 · クリックで該当箇所を再生</span></h2>`;
+    h+=`<h2>指摘<span>${r.issues.length}件 · ▶ の指摘を押すと、その場所が鳴ります</span></h2>`;
     const cx=crossJudge(r);
     if(!r.issues.length)h+=!curV.some(Boolean)?`<div class="ok">${tonal()?'ソプラノ':'対旋律'}を書くと、ここに指摘が出ます。</div>`:r.complete?`<div class="ok"><b>よくできました。</b>${SPECIES[state.sp].name}の規則をすべて満たしています。保存して記録に残しておけます。</div>`:`<div class="ok">いまのところ規則違反はありません。</div>`;
     else h+=issueList(r.issues,cx&&cx.mine.map(m=>m?'':'この版だけ'));
@@ -723,7 +723,7 @@ function crossBox(cx){
   h+=tonal()?`<p class="muted">バスを定旋律として、厳格版の規則で判定しました(旋法の代わりに調で書いた定旋律として扱います)。</p>`
     :`<p class="muted">和音が無いので、和音と調を使う規則(${T.CHORD_RULES.map(id=>esc(T.NAMES[id])).join('・')})は判定していません。声部対と旋律の規則だけです。</p>`;
   if(!o.issues.length)h+=`<div class="ok">${name}の規則では指摘がありません。</div>`;
-  else h+='<div class="issues">'+o.issues.map((it,k)=>`<button class="issue" type="button" data-xissue="${k}"><span class="sev ${it.lv}">${it.lv==='err'?'誤り':'注意'}</span><span><span class="it-title">${esc(it.t)}</span>${cx.theirs[k]?'':`<span class="onlyed">${tonal()?'厳格版だけ':'調性版だけ'}</span>`}<span class="it-where">${where(it.cols)}</span></span><span class="it-x">${esc(it.x)}</span></button>`).join('')+'</div>';
+  else h+='<div class="issues">'+o.issues.map((it,k)=>`<button class="issue" type="button" data-xissue="${k}"><span class="sev ${it.lv}">${it.lv==='err'?'誤り':'注意'}</span><span><span class="it-title">${esc(it.t)}</span>${cx.theirs[k]?'':`<span class="onlyed">${tonal()?'厳格版だけ':'調性版だけ'}</span>`}<span class="it-where"><span class="it-play" aria-hidden="true">▶</span>${where(it.cols)}</span></span><span class="it-x">${esc(it.x)}</span></button>`).join('')+'</div>';
   return h+'</div>';
 }
 function drawReviewPanel(r){
@@ -931,14 +931,31 @@ function drawSnippet(svg,sc,answered){
   h+=`<g class="vfw">${g.inner}</g>`;
   svg.innerHTML=h;
 }
+// The 「聴く」 button of a lesson example turns into 「停止」 while that example sounds. The key names the example
+// on the page shown now, so a redraw keeps the button right and leaving the page stops the sound.
+let lessonPlay=null;   // {key, cancel}
+const lessonPage=()=>`${learn.sp}:${learn.sec}:`;
+function markLessonButtons(){
+  document.querySelectorAll('#lnBody [data-lplay]').forEach(b=>{
+    const on=!!lessonPlay&&lessonPlay.key===lessonPage()+b.dataset.lplay;b.textContent=on?'■ 停止':'▶ 聴く';});
+}
+function endLessonPlay(){if(!lessonPlay)return false;lessonPlay.cancel();lessonPlay=null;markLessonButtons();return true;}
+function toggleLessonPlay(k){
+  const key=lessonPage()+k,it=learnSvgs[+k];if(!it)return;
+  if(lessonPlay&&lessonPlay.key===key){endLessonPlay();stopAll();return;}
+  const end=playScore(it.sc,it.sc.vals,false);if(end==null)return;
+  lessonPlay={key,cancel:player.at(end,endLessonPlay)};markLessonButtons();
+}
 function playSnippet(){
   const q=drill.q;if(!q)return;
   playScore(q.score,snippetVals(q.score,drill.answered!=null),q.play==='dyad');
 }
 function playScore(sc,vals,dyad){
-  if(!ensureAudio())return;stopAll();const t0=player.now()+0.05;
+  if(!ensureAudio())return;endLessonPlay();stopAll();const t0=player.now()+0.05;
   if(dyad){player.schedule(GP.dyad(sc.cf[0],vals[0],1.8),t0);return;}
-  player.schedule(GP.piece(sc.cf,sc.slots,vals,{...GP.EXCERPT,beat:GP.excerptBeat($('#tempo').value)}).events,t0);
+  const r=GP.piece(sc.cf,sc.slots,vals,{...GP.EXCERPT,beat:GP.excerptBeat($('#tempo').value)});
+  player.schedule(r.events,t0);
+  return t0+r.end;   // when it is over, on the audio clock
 }
 async function newDrill(id){
   if(id)drill.id=id;drill.q=null;drill.answered=null;drill.loading=true;const tk=++drill.token;render();
@@ -1042,6 +1059,7 @@ function drawLearn(){
     <div class="btnrow"><button class="btn primary" type="button" id="lnPractice">練習タブで${SPECIES[learn.sp].name}を開く</button></div>`;
   p+=`<p class="toast" role="status">${toastMsg}</p>`;
   $('#panel').innerHTML=p;
+  markLessonButtons();
 }
 // Keep a marked note in view: a bad example's change may sit past the visible width of the staff.
 function scrollToMark(svg){
@@ -1106,6 +1124,7 @@ function drawMbar(r){
   b.innerHTML=`<span>${left}</span><span>指摘を見る ↓</span>`;
 }
 function render(){
+  if(lessonPlay&&(state.view!=='learn'||!lessonPlay.key.startsWith(lessonPage()))){endLessonPlay();stopAll();}
   if(state.compare&&state.compare.key!==cmpKey())state.compare=null;
   refreshSlots();
   const r=judgeNow(ctx());lastR=r;const v=state.view;
@@ -1498,8 +1517,8 @@ document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',(
 $('#lnSp').addEventListener('click',e=>{const b=e.target.closest('[data-lsp]');if(!b)return;learn.sp=+b.dataset.lsp;render();});
 $('#lnSec').addEventListener('click',e=>{const b=e.target.closest('[data-lsec]');if(!b)return;learn.sec=b.dataset.lsec;render();});
 $('#lnBody').addEventListener('click',e=>{
-  const pl=e.target.closest('[data-lplay]');if(pl){const it=learnSvgs[+pl.dataset.lplay];if(it)playScore(it.sc,it.sc.vals,false);return;}
-  const fx=e.target.closest('[data-lfix]');if(fx){const k=learn.sp+':'+fx.dataset.lfix;learn.fixed[k]=!learn.fixed[k];stopAll();render();return;}
+  const pl=e.target.closest('[data-lplay]');if(pl){toggleLessonPlay(pl.dataset.lplay);return;}
+  const fx=e.target.closest('[data-lfix]');if(fx){const k=learn.sp+':'+fx.dataset.lfix;learn.fixed[k]=!learn.fixed[k];endLessonPlay();stopAll();render();return;}
   const nt=e.target.closest('[data-lnote]');if(nt){const [k,j]=nt.dataset.lnote.split(':').map(Number),it=learnSvgs[k];if(!it)return;
     const i=GLs.slotAt(it.b,it.notes[j].at),svg=document.querySelector(`#lnBody svg[data-k="${k}"]`);
     if(i>=0&&svg){drawSnippet(svg,{...it.sc,marks:[i]},true);scrollToMark(svg);const S=it.sc.slots,m=S[i].m;

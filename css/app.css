@@ -159,6 +159,9 @@ input[type=range]{accent-color:var(--accent);width:110px}
 @media (min-width:921px){.issues{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}}
 .issue{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;text-align:left;width:100%;padding:9px 8px;border-radius:8px;border:0;background:none;font:inherit;color:var(--ink);cursor:pointer}
 .issue:hover{background:var(--surface-2)}
+/* A finding plays its place when pressed: show it as a small play button in front of the bar number. */
+.it-play{display:inline-block;margin-right:5px;padding:1px 6px 1px 7px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);font-size:9px;line-height:1.5;vertical-align:1px}
+.issue:hover .it-play,.issue:focus-visible .it-play{background:var(--accent);color:var(--surface)}
 .sev{font-size:11px;padding:1px 8px;border-radius:999px;font-weight:700;align-self:start;margin-top:2px;white-space:nowrap}
 .sev.err{background:var(--err-soft);color:var(--dis)}
 .sev.warn{background:var(--warn-soft);color:var(--warn)}

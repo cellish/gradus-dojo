@@ -2,7 +2,7 @@
 app: Gradus 対位法ドリル
 stage: 試作          # 構想 / 試作 / 公開中 / 保守
 url:                 # 未公開(Claude上のページは非公開。GitHub Pages は無効)
-updated: 2026-12-02
+updated: 2026-12-04
 os:                  # 対応 / 一部制限 / 非対応 / 未確認
   macos: 一部制限
   ios: 一部制限        # iPadOS を含む
@@ -25,7 +25,7 @@ os:                  # 対応 / 一部制限 / 非対応 / 未確認
 - 音を道場シリーズの共通の音源 `DojoAudio`(dojo-shared audio 0.3.0、`vendor/dojo-shared/audio/`)に載せ替えた(T50。`dev` のみ)。ピアノの SoundFont で鳴り、定旋律と対旋律は今までどおり少し左右に振る。鳴らす音の列は `js/playback.js`(時刻は前と同じ。`node test/playback.test.js`)。SoundFont は初めて鳴らしたときにキャッシュに入り、オフラインでも鳴る。`file://`・Claude上のページでは発振器で鳴る。audio 0.3.0(T62)で、発振器で鳴っているとき(`file://`・Claude上のページ・読み込みの間)に途中で止めても音が予約の終わりまで続く不具合が直った。Playwright(Chrome)で再生・止める・1音・最後まで再生・「学ぶ」・オフラインでの再読み込み・`file://` を確かめた。作者が Mac の Chrome・Safari で聴いて問題なかった(2026-11-29。iPad は未確認)。audio 0.2.0(T53)で、起動の1.5秒後に SoundFont と wasm を先に読む(`player.prefetch()`。データ節約の設定と `file://` では読まない)ので、初めて鳴らすときからピアノ。素材のファイル名に番号が付いた(`synth-1.wasm`・`dojo-basic-1.sf2`)ので、`sw.js` は古い名前をキャッシュから消す。Playwright で、起動後に何も押さずに2つのファイルが読まれること・データ節約では読まれないこと・Service Worker を登録してオフラインで開き直して鳴ること・古い名前が消えることを確かめた
 - 楽譜の浄書を道場シリーズの浄書の部品 `DojoEngrave`(dojo-shared engrave 0.1.0、`vendor/dojo-shared/engrave/`。VexFlow 本体もその中へ移した)に載せ替え、書法コアを 0.13.0 に上げた(段階6、T52。`dev` のみ)。`js/score.js` は楽譜データ(`toScore`。省ける休符に `marks: ['optional']`)と GR の音部記号(D50)・opts を渡すだけ、重ね描きは `geo` と `cells`・`yOf`・`stepAt` から。dojo-shared の比較の道具で GR 238件の SVG と座標が同じ、前後のスクリーンショット68枚(1280/390px・ライト/ダーク、厳格版・調性版・学ぶ・ドリル)で違う画素が 0、クリックで入る音も同じことを確かめた。判定と保存は変わらない
 - 保存・テーマ・sw.js を道場シリーズの UI 基盤 `DojoUI`(dojo-shared ui 0.1.0、`vendor/dojo-shared/ui/`)に載せ替えた(T67。`dev` のみ)。保存のキーと形は前と同じ(`tools/storage-check.py`)。見出しの下に「配色: 自動|ライト|ダーク」。sw.js は雛形を読む形で、消すのは Gradus のキャッシュだけ
-- 配布: Claude上のページ(版 1795179194-5ae3、2026-11-25 の修正は未反映)。PWA のキャッシュは `gradus-v32`
+- 配布: Claude上のページ(版 1795179194-5ae3、2026-11-25 の修正は未反映)。PWA のキャッシュは `gradus-v33`。指摘には ▶ の印を付け、「学ぶ」の「聴く」は鳴っている間「停止」になる(T87、2026-12-04)
 
 ## 現在の検討事項（主要3件まで）
 - 声部の交差を誤りのままにするか、第3・5類で短い交差を許すか
