@@ -35,14 +35,14 @@ body{margin:0;-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans",sans-serif;font-size:14px;line-height:1.65}
 .wrap{max-width:1180px;margin:0 auto;padding-inline:20px;padding-block:28px 56px;display:flex;flex-direction:column;gap:20px}
-/* The gear sits at the top right of the header, out of the flow, so it does not push the tabs or add a line */
-.head-row{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px}
-.gear{position:absolute;top:0;right:0;z-index:30}
+/* The top (QUEUE T110): one row like Phrasing Dojo's, the title, the edition and the gear at the right; the
+   view tabs on the row below, as Phrasing Dojo's categories */
+.head-row{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+header.top{display:flex;align-items:center;gap:10px 18px;width:100%;min-width:0}
+.gear{margin-left:auto;z-index:30}
 .gear{--dojo-gear-size:34px} /* the ⚙ (ui .dojo-gear) is a square as tall as .btn */
-header{display:flex;flex-direction:column;gap:4px;min-width:0;padding-right:44px}
-.eyebrow{margin:0;font-size:12px;letter-spacing:.06em;color:var(--muted)}
-h1{margin:0;font-family:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:clamp(26px,4vw,34px);line-height:1.25;text-wrap:balance}
-h1 small{font-size:.55em;font-weight:600;color:var(--accent);margin-left:.5em;letter-spacing:.04em;white-space:nowrap}
+h1{margin:0;font-family:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:clamp(22px,3vw,30px);line-height:1.25;white-space:nowrap}
+.edseg button{white-space:nowrap;padding:4px 14px;min-height:32px}
 .lede{margin:4px 0 0;color:var(--muted);max-width:62ch}
 .tabs{display:inline-flex;gap:3px;background:var(--surface);border:1px solid var(--hair);border-radius:10px;padding:3px}
 .tabs button{border:0;background:none;font:inherit;font-size:14px;padding:6px 18px;border-radius:7px;cursor:pointer;color:var(--muted);min-height:34px}
@@ -276,14 +276,8 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .mxbox textarea{width:100%;min-height:90px;font-family:"IBM Plex Mono",monospace;font-size:11px}
 .mxbox .mini{display:block;margin-top:8px}
 .crossbox{margin-top:14px;padding-top:4px;border-top:1px dashed var(--hair)}
-.edrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
-/* Each label stays with its buttons, so on a narrow screen the group moves to the next line as a whole */
-.edgrp{display:inline-flex;align-items:center;gap:8px}
-.edrow .seg button{white-space:nowrap}
-.edrow .seg button{padding:4px 12px;min-height:28px}
 .tasknow{margin-top:4px;font-size:13px;color:var(--muted)}
 .tasknow b{color:var(--ink);font-weight:600}
-.edrow .lab{font-size:11px;letter-spacing:.08em;color:var(--muted)}
 .sol .nb{fill:none;stroke:var(--perfect);stroke-width:2}
 .sol .hole{display:none}
 .stem.sol{stroke:var(--perfect);stroke-dasharray:3 2}
@@ -394,8 +388,10 @@ input[type=range]{accent-color:var(--accent);width:110px}
 @media (max-width:640px){
   .wrap{padding-inline:14px;padding-block:14px 24px;gap:12px}
   .credits{padding-inline:14px}
-  .eyebrow{display:none}
-  h1{font-size:22px}
+  h1{font-size:20px}
+  header.top{gap:8px}
+  .edseg button{padding:4px 10px;min-height:30px}
+  .edseg .wide{display:none}   /* 厳格(フックス) → 厳格; the full name stays in the title */
   .head-row{gap:10px}
   .tabs{width:100%}.tabs button{flex:1;padding:6px 8px}
   .taskbar{gap:8px 10px}

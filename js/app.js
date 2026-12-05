@@ -266,14 +266,28 @@ function vrange(){if(tonal())return [N('A3').s,N('B5').s];const ss=cf().map(x=>x
   const lo=state.above?mn-2:mn-11,hi=state.above?mx+11:mx+2;return [Math.max(SMIN+1,lo),Math.min(SMAX,hi)];}
 
 /* ================= audio ================= */
-// Sound comes from the shared DojoAudio (vendor/dojo-shared/audio/): a piano SoundFont, or DojoAudio's own
-// oscillators when the SoundFont cannot be used (file://, a page on Claude, or while it is still loading).
+// Sound comes from the shared DojoAudio (vendor/dojo-shared/audio/), or DojoAudio's own oscillators when the
+// SoundFont cannot be used (file://, a page on Claude, or while it is still loading).
+// The timbre is chosen in the gear (QUEUE T110, D51): the church organ (default; the extra SoundFont
+// dojo-organ-1.sf2 in slot 1, as Voice-leading Dojo) or the two synthesised electronic organs of Harmony Dojo
+// (DojoAudio's ha-organ and ha-soft, played on oscillators: no file). DojoAudio fixes `extra` when the player is
+// made, so the player always asks for the organ set; the synthesised timbres do not wait for it.
 // The cantus and the counterpoint stay slightly left and right, as two parts with their own pan.
 // The note lists come from playback.js (GP), so their times are tested in Node.
-const player=window.DojoAudio?DojoAudio.create({base:'vendor/dojo-shared/audio/',volume:0.7,
-  parts:{cf:{program:0,pan:-0.3},cp:{program:0,pan:0.3}}}):null;
+const TIMBRES={organ:{program:19,slot:1},'ha-organ':{synth:'ha-organ'},'ha-soft':{synth:'ha-soft'}};
+const timbreOf=v=>Object.prototype.hasOwnProperty.call(TIMBRES,v)?v:'organ';
+// A new key of its own (B8), so gradus-v3 keeps its shape; written only when the person picks a timbre.
+const timbreSaved=DojoUI.createValue({key:'dojo.gradus.timbre.v1',raw:true,fallback:'organ'});
+let timbre=timbreOf(timbreSaved.get());
+const timbreParts=t=>({cf:Object.assign({pan:-0.3},TIMBRES[t]),cp:Object.assign({pan:0.3},TIMBRES[t])});
+const player=window.DojoAudio?DojoAudio.create({base:'vendor/dojo-shared/audio/',extra:'assets/dojo-organ-1.sf2',volume:0.7,
+  parts:timbreParts(timbre)}):null;
+function setTimbre(v){
+  timbre=timbreOf(v);timbreSaved.set(timbre);
+  if(player){const p=timbreParts(timbre);player.setPart('cf',p.cf);player.setPart('cp',p.cp);}
+}
 let playCancels=[];
-// 起動のあと、落ち着いてから SoundFont と wasm を先に読む(利用者の操作は要らない)。初めての再生から、発振器でなくピアノで鳴る。
+// Fetch the SoundFonts and the wasm once the page has settled (no action needed), so the first sound is already the organ.
 // データ節約の設定と file:// では読まない(DojoAudio.prefetch が判断する)。読み終わる前に鳴らしたときは、今までどおり発振器から始まる
 if(player&&player.prefetch)setTimeout(()=>{try{player.prefetch().catch(()=>{});}catch(e){}},1500);
 // unlock() creates the AudioContext synchronously, so calling this inside a click or key handler
@@ -1136,7 +1150,6 @@ function render(){
   {const vs=$('#voiceSel').options,[a,b]=tonal()?['バスのみ','ソプラノのみ']:['定旋律のみ','対旋律のみ'];vs[1].textContent=a;vs[2].textContent=b;}
   if(tonal())drawTaskSel();
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));
-  $('#subTitle').textContent=v==='learn'?`学ぶ · ${SPECIES[learn.sp].name}`:v==='drill'?`ドリル · ${drillInfo(drill.id).title}`:v==='history'?'記録':v==='review'?`復習 · ${SPECIES[state.sp].name}`:`${tonal()?'調性 · ':''}${SPECIES[state.sp].name} · ${SPECIES[state.sp].ratio}`;
   {const pk=presetOf(state.levels);$('#rulesBtn').textContent=(tonal()?'調性版の規則':`${SPECIES[state.sp].name}の規則`)+(pk==='fux'||pk==='tonal'?'':` · ${presetName(state.levels)}`);}
   drawMbar(r);
   if(v==='history'){drawHistory();return;}
@@ -1619,6 +1632,7 @@ const rethemed=()=>{if(window.GScore)GScore.clearCache();render();};
 DojoUI.menu.init();   // the gear at the top right of the header (holds the colour scheme)
 DojoUI.theme.onChange(rethemed);
 DojoUI.bindChoice($('#themeSel'),{get:DojoUI.theme.get,set:DojoUI.theme.set,onChange:DojoUI.theme.onChange});
+DojoUI.bindChoice($('#timbreSel'),{get:()=>timbre,set:setTimbre});
 // Language: the mechanism only; the app stays in Japanese for now (D53).
 DojoUI.i18n.init({key:'dojo.gradus.lang.v1',langs:['ja'],fallback:'ja'});
 refreshCfSelect();

@@ -26,16 +26,21 @@ DojoUI.theme.init({key:'dojo.gradus.theme.v1',bg:{light:'#ECEEF3',dark:'#121419'
 <body>
 <div class="wrap">
   <div class="head-row">
-    <span class="dojo-menu dojo-menu-right gear" id="gearMenu">
-      <button type="button" class="btn icon dojo-gear" aria-haspopup="true" aria-expanded="false" aria-label="設定" title="設定"><span class="dojo-ico" data-ico="gear"></span></button>
-      <div class="dojo-pop" role="group" aria-label="設定">
-        <div class="dojo-row"><span class="dojo-lbl"><span class="dojo-ico" data-ico="theme"></span>配色</span><div class="dojo-seg" role="group" aria-label="配色" id="themeSel"><button type="button" data-v="auto">自動</button><button type="button" data-v="light">ライト</button><button type="button" data-v="dark">ダーク</button></div></div>
-      </div>
-    </span>
-    <header>
-      <p class="eyebrow">J. J. フックス『Gradus ad Parnassum』(1725)の類別対位法</p>
-      <h1>Gradus 対位法ドリル<small id="subTitle">第1類 · 1対1</small></h1>
-      <div class="edrow"><span class="edgrp"><span class="lab" id="edLab">版</span><div class="seg" role="group" aria-labelledby="edLab" id="edSeg"><button type="button" data-ed="strict">厳格(フックス)</button><button type="button" data-ed="tonal">調性</button></div></span></div>
+    <!-- One row like Phrasing Dojo's top (QUEUE T110): the title, the edition (the mode) and the gear -->
+    <header class="top">
+      <h1 title="J. J. フックス『Gradus ad Parnassum』(1725)の類別対位法">Gradus 対位法ドリル</h1>
+      <div class="seg edseg" role="group" aria-label="版" id="edSeg"><button type="button" data-ed="strict" title="厳格(フックス)">厳格<span class="wide">(フックス)</span></button><button type="button" data-ed="tonal">調性</button></div>
+      <span class="dojo-menu dojo-menu-right gear" id="gearMenu">
+        <button type="button" class="btn icon dojo-gear" aria-haspopup="true" aria-expanded="false" aria-label="設定" title="設定"><span class="dojo-ico" data-ico="gear"></span></button>
+        <div class="dojo-pop" role="group" aria-label="設定">
+          <div class="dojo-sec"><h3 class="dojo-head">表示</h3>
+            <div class="dojo-row"><span class="dojo-lbl"><span class="dojo-ico" data-ico="theme"></span>配色</span><div class="dojo-seg" role="group" aria-label="配色" id="themeSel"><button type="button" data-v="auto">自動</button><button type="button" data-v="light">ライト</button><button type="button" data-v="dark">ダーク</button></div></div>
+          </div>
+          <div class="dojo-sec"><h3 class="dojo-head">音</h3>
+            <label class="dojo-row"><span class="dojo-lbl">音色</span><select id="timbreSel"><option value="organ">チャーチオルガン</option><option value="ha-organ">電子オルガン</option><option value="ha-soft">電子オルガン(やわらか)</option></select></label>
+          </div>
+        </div>
+      </span>
     </header>
     <nav class="tabs" role="tablist" aria-label="画面">
       <button type="button" role="tab" data-view="learn">学ぶ</button>

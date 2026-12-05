@@ -121,17 +121,18 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 ## 音源(dojo-shared audio)
 
 - 使っている版: **audio 0.3.0**(`vendor/dojo-shared/audio/VERSION`)。設計は親フォルダの `dojo-shared/audio/docs/DESIGN.md`。
-- `app.js` の `player`(`DojoAudio.create`。パート `cf`・`cp` はピアノで定位 −0.3・+0.3)。音を出す操作の中で `ensureAudio()`(= `player.unlock()`)を呼ぶ。鳴らす前に `stopAll()`(= `player.stop()`)、列は `GP` で作って `player.schedule(列, 時刻)`。再生位置の表示と再生の終わりは `player.at`。
+- `app.js` の `player`(`DojoAudio.create`。パート `cf`・`cp` は定位 −0.3・+0.3。音色は ⚙ の「音」で選ぶ: チャーチオルガン(既定。追加のセット `assets/dojo-organ-1.sf2` の program 19、slot 1。player は常に `extra` 付きで作る)・電子オルガン(`ha-organ`)・電子オルガン(やわらか)(`ha-soft`。どちらも合成の音色で、ファイル不要)。選んだ音色は新しいキー `dojo.gradus.timbre.v1`(生の文字列。選んだときだけ書く)。QUEUE T110)。音を出す操作の中で `ensureAudio()`(= `player.unlock()`)を呼ぶ。鳴らす前に `stopAll()`(= `player.stop()`)、列は `GP` で作って `player.schedule(列, 時刻)`。再生位置の表示と再生の終わりは `player.at`。
 - SoundFont を使えないとき(`file://`・Claude上のページ・初めての読み込みの間)は `DojoAudio` の発振器で鳴る。読み込みの間に始めた再生は、その時点で送った音が発振器で鳴り、続きは SoundFont になる。
 - 起動の1.5秒後に `player.prefetch()` で SoundFont と wasm を先に読む(データ節約と `file://` では読まない)。素材のファイル名は番号付き(`synth-1.wasm`・`dojo-basic-1.sf2`。中身が変わったら番号が上がる)。
-- `sw.js`: `vendor/dojo-shared/audio/assets/` の下は別のキャッシュ `gradus-audio` にキャッシュ優先(読んだときに入れる。UI 基盤の雛形がする)。古い名前(`oldAudio`)は activate で消す。追加のセット `dojo-organ-flute-1.sf2`(VL 用)は GR が使わないので写していない。`src/` の JS は他の JS と同じくネットワーク優先で `shell` に入れる(`worklet.js` も)。
+- `sw.js`: `vendor/dojo-shared/audio/assets/` の下は別のキャッシュ `gradus-audio` にキャッシュ優先(読んだときに入れる。UI 基盤の雛形がする)。古い名前(`oldAudio`)は activate で消す。追加のセットはチャーチオルガンの `dojo-organ-1.sf2` だけを写している(T110)。`src/` の JS は他の JS と同じくネットワーク優先で `shell` に入れる(`worklet.js` も)。
 - 取り込み直す手順: `dojo-shared/audio/` の `VERSION`・`CHANGELOG.md`・`src/`・`assets/` を `vendor/dojo-shared/audio/` に上書きでコピー → `sw.js` の `version` を上げる(`assets/` のファイル名が変わったら、古い名前を `oldAudio` に足す) → `node test/playback.test.js` と、ブラウザで再生・止める・1音・オフラインでの再読み込み。dojo-shared の `audio/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。
 
 ## UI 基盤(dojo-shared ui)
 
 - 使っている版: **ui 0.7.0**(`vendor/dojo-shared/ui/VERSION`)。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
 - 保存: `DojoUI.createStore`(上の「5. 保存」)。書き出し・読み込み: `DojoUI.backup`。
-- テーマ: 見出し行の右上の ⚙(`DojoUI.menu`。D68)の中の「配色」プルダウン `#themeSel`(`DojoUI.theme`・`bindChoice`。D54。保存キーは変えていない)。メニューの色は `css/app.css` の `--dojo-menu-*`。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。
+- 上部(QUEUE T110): フレージング道場の形の1行(タイトル・版の切り替え `#edSeg`・⚙)と、その下の画面のタブ。⚙ の中は区分「表示」(配色)と「音」(音色 `#timbreSel`)
+- テーマ: ⚙ の「配色」 `#themeSel`(`DojoUI.theme`・`bindChoice`。D54。保存キーは変えていない)。メニューの色は `css/app.css` の `--dojo-menu-*`。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。
 - 言語: 仕組みだけ読み込み、日本語だけ(`DojoUI.i18n.init({langs: ['ja']})`。D53)。
 - sw.js: `self.DOJO_SW = {app: 'gradus', version, shell, oldAudio}` と `importScripts('vendor/dojo-shared/ui/src/sw-template.js')`。キャッシュは `gradus-v<番号>`・`gradus-audio`・`gradus-fonts` で、消すのは Gradus の古いキャッシュだけ。登録は `DojoUI.registerSW('./sw.js')`(https のときだけ)。
 - 取り込み直す手順: `dojo-shared/ui/` の `VERSION`・`CHANGELOG.md`・`src/` を `vendor/dojo-shared/ui/` に上書きでコピー → `sw.js` の `version` を上げる → テストと `tools/storage-check.py`、ブラウザでテーマ・保存・オフライン。dojo-shared の `ui/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。
