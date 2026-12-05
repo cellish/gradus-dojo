@@ -42,7 +42,7 @@ os:                  # 対応 / 一部制限 / 非対応 / 未確認
 - 楽譜の浄書: 共通化済み(dojo-shared engrave 0.1.0 の `DojoEngrave`。受け渡しと重ね描きはアプリ)
 - 音: 共通化済み(dojo-shared audio 0.3.0 の `DojoAudio`)
 - 保存・書き出し・テーマ・sw.js: 共通化済み(dojo-shared ui 0.1.0 の `DojoUI`。言語は仕組みだけで日本語のみ)
-- MIDI 入力: 共通化済み(ui 0.7.0 の `DojoUI.input`。QUEUE T104、`dev` のみ。書く・鳴らす・描き直すの順に直した。書く音・鳴る音・保存は前と同じ(`tools/midi-check.py`)、MIDI のイベントから鳴らすまでの待ちは中央値 5.2→0.2 ms。作者の MIDI 鍵盤では未確認)
+- MIDI 入力: 共通化済み(ui 0.7.0 の `DojoUI.input`。QUEUE T104、`dev` のみ。書く・鳴らす・描き直すの順に直した。打鍵している間は定旋律と一緒に鳴らし続ける(クリック・キー操作は1秒。前は0.9秒)。書く音・鳴る音・保存は前と同じ(`tools/midi-check.py`)、MIDI のイベントから鳴らすまでの待ちは中央値 5.2→0.2 ms。作者の MIDI 鍵盤では未確認)
 ## OS / ブラウザ対応状況
 - macOS: Chrome 対応(計算部のテストと表示の確認。2026-11 確認) / Safari 一部制限(Web MIDI が無く、MIDI 入力とそのボタンが出ない。README の記載で、実機は未確認)
 - iOS / iPadOS: 一部制限(Safari を含む iOS のブラウザは Web MIDI が無く、MIDI 入力は使えない。ホーム画面に追加して PWA として使う。README の記載で、実機は未確認)

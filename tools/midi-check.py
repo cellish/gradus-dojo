@@ -4,9 +4,9 @@
 
 Usage: python3 tools/midi-check.py ROOT OUT.json [--port N] [--reps N]
   ROOT is a checkout of gradus-dojo (this one, or an older one: git worktree add /tmp/gr-old <rev>).
-  For each species it enables MIDI with the button, sends the same note-ons and keeps the notes played
-  and the saved drafts; --reps N also sends N notes and records the time from the MIDI event to
-  player.schedule (the first note includes starting the audio). Compare two OUT.json files.
+  For each species it enables MIDI with the button, sends the same note-ons (each let go 120 ms later)
+  and keeps the notes played (schedule, noteOn and noteOff) and the saved drafts; --reps N also sends N notes and records the time from the MIDI event to
+  the first player.schedule or noteOn (the first note includes starting the audio). Compare two OUT.json files.
 Needs Playwright (Python) with Chromium.
 """
 import sys, json, http.server, socketserver, threading, functools, statistics
@@ -36,6 +36,9 @@ INIT = r"""
     if (v && v.create && !v.create.__w) { const c = v.create; v.create = function (...a) {
       const p = c.apply(this, a); const s = p.schedule.bind(p);
       p.schedule = (ev, at) => { window.__log.push({ t: performance.now(), ev: JSON.parse(JSON.stringify(ev)) }); return s(ev, at); };
+      const on = p.noteOn.bind(p), off = p.noteOff.bind(p);
+      p.noteOn = (m, o) => { const id = on(m, o); window.__log.push({ t: performance.now(), on: [m, o && o.part, id] }); return id; };
+      p.noteOff = (id) => { window.__log.push({ t: performance.now(), off: id }); return off(id); };
       return p; }; v.create.__w = true; }
   }});
 })();
@@ -57,7 +60,7 @@ with sync_playwright() as p:
             ts = pg.evaluate(f'window.__fire({n})'); pg.wait_for_timeout(120)
             pg.evaluate(f'window.__off({n})'); pg.wait_for_timeout(40)
             lg = pg.evaluate('window.__log')
-            rec['steps'].append({'note': n, 'played': [x['ev'] for x in lg], 'delay': (lg[0]['t'] - ts) if lg else None})
+            rec['steps'].append({'note': n, 'played': [x.get('ev') or (['on', x['on'][0], x['on'][1]] if 'on' in x else 'off') for x in lg], 'delay': (lg[0]['t'] - ts) if lg else None})
         rec['store'] = pg.evaluate('JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k])=>!/prefs/.test(k))))')
         rec['cp'] = pg.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('gradus-v3')||'null');return d&&d.drafts})()")
         pg.close(); return rec

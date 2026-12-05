@@ -253,13 +253,14 @@ function commit(next,pre){
 }
 function undo(){if(!state.hist.length)return;state.future.push(snapshot());applySnap(state.hist.pop());state.focus=[];saveDraft();render();}
 function redo(){if(!state.future.length)return;state.hist.push(snapshot());applySnap(state.future.pop());state.focus=[];saveDraft();render();}
+// play: true, false, or the number of the MIDI key that holds the sound (playSlot's holdKey).
 // then: runs after the note is played and before the redraw. Returns whether the note was written.
 function setNote(i,note,play=true,then){
   const s=curS[i];if(!s)return false;const root=s.tiedFrom!=null?curS[s.tiedFrom]:s;
   if(state.fill&&state.fill.locked.has(skey(root))){toast('この音は固定です。点線の枠を埋めてください。');return false;}
   const cp=JSON.parse(JSON.stringify(state.cp));
   if(note)cp[skey(root)]=note;else delete cp[skey(root)];
-  const sn=snapshot();sn.cp=cp;commit(sn,()=>{if(play&&note)playSlot(root.i);if(then)then();});
+  const sn=snapshot();sn.cp=cp;commit(sn,()=>{if(play!==false&&note)playSlot(root.i,undefined,typeof play==='number'?play:null);if(then)then();});
   return true;
 }
 function restructure(rhythm,ties){
@@ -300,8 +301,15 @@ if(player&&player.prefetch)setTimeout(()=>{try{player.prefetch().catch(()=>{});}
 // satisfies the browsers' autoplay rule; later calls resume a suspended context.
 function ensureAudio(){if(!player)return false;player.unlock();return player.state!=='silent'&&player.state!=='idle';}
 function stopAll(){if(player)player.stop();}
-function playSlot(i,dur=0.9){if(!ensureAudio()||state.playing)return;stopAll();
-  player.schedule(GP.dyad(cf()[curS[i].m],curV[i],dur),player.now()+0.02);}
+// A click or a key plays the slot (cantus and counterpoint) for 1 s. A MIDI key passes its number as holdKey:
+// the slot then sounds until that key is let go (releaseHeld from the input's 'off').
+let heldKey=null,heldIds=[];
+function playSlot(i,dur=1,holdKey=null){if(!ensureAudio()||state.playing)return;stopAll();
+  heldKey=null;heldIds=[];   // stopAll has silenced the voices of a key still held
+  const ev=GP.dyad(cf()[curS[i].m],curV[i],dur);
+  if(holdKey==null){player.schedule(ev,player.now()+0.02);return;}
+  heldKey=holdKey;heldIds=ev.map(e=>player.noteOn(e.midi,{part:e.part}));}
+function releaseHeld(m){if(m!==heldKey)return;const ids=heldIds;heldKey=null;heldIds=[];ids.forEach(id=>player.noteOff(id));}
 function playCols(cols){if(!ensureAudio()||state.playing)return;stopAll();
   player.schedule(GP.cols(cf(),curS,curV,cols),player.now()+0.03);}
 function playAll(override){
@@ -1362,7 +1370,7 @@ function midiToNote(m){const [L,a]=MIDI_SPELL[m%12];return {s:(Math.floor(m/12)-
 // selection is; 'off' is ignored. No PC keys (the arrows and letters edit the score). The spelling stays MIDI_SPELL.
 const noteInput=DojoUI.input.create({pc:false});
 let midiOn=false;
-noteInput.onNote(ev=>{if(ev.type==='on')midiNote(ev.midi);});
+noteInput.onNote(ev=>{if(ev.type==='on')midiNote(ev.midi);else releaseHeld(ev.midi);});
 noteInput.midi.onChange(st=>{midiOn=st.state==='ready'||st.state==='no-device';updMidi();});
 function midiNote(m){
   if(!midiOn||state.view==='history'||state.view==='learn'||state.view==='drill'||state.playing||drawer)return;
@@ -1372,7 +1380,7 @@ function midiNote(m){
   // Move to the next free slot after the note is played and before the one redraw
   const next=()=>{const L=state.fill?editList().filter(x=>!state.fill.locked.has(skey(curS[x]))):editList();
     const j=L.find(x=>x>i);if(j!=null){state.sel=j;state.focus=[];return true;}return false;};
-  if(!setNote(i,note,true,next)&&next())render();
+  if(!setNote(i,note,m,next)&&next())render();
 }
 async function midiEnable(auto){
   const st=await noteInput.midi.enable({auto});
