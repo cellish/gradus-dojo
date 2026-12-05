@@ -111,7 +111,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## 書法コア(dojo-shared)
 
-- 使っている版: **core 0.11.0**(`vendor/dojo-shared/core/VERSION`)。親フォルダの `dojo-shared/core/` からコピーしたもの。
+- 使っている版: **core 0.15.0**(`vendor/dojo-shared/core/VERSION`)。親フォルダの `dojo-shared/core/` からコピーしたもの。
 - 使っているもの: `pitch.js`(`N`・`midi`・`interval`・`motion` の中身)、楽譜データ `time.js`・`score.js`(`toScore`・`fromScore`。下)、規則エンジン `rules.js`・`rules/*.js`・ruleset `data/rulesets/strict-2v.js`(声部対の規則6つ。`analyze` の `coreView` が判定の入力を作り、`fromCore` が結果を GR の形に戻す)。
 - **楽譜データとの変換**(engine.js の `toScore(g)`・`fromScore(score)`。T26): GR の形 `{sp, cf, above, cp, rhythm, ties}` ⇔ コアの楽譜データ(dojo-score/1)。保存形式 `gradus-v3` は変えない。4/4・4分音符 = 1、対旋律はスロットごとの Event(休符と空の optRest は `[]`、未入力は `null`、タイで続く側は `tieFrom`)、定旋律は小節ごとの全音符。元の `sp`・`rhythm`・`ties` は `meta.gradus` に入れる(配列は音の並びだけでは元に戻らない所があるため)。`meta.gradus` が無い楽譜(MusicXML から読んだものなど)は音の並びから類・リズム型・タイを決める(第2類とタイの無い第4類のように音の並びが同じものは小さい類になる)。`cp` のうち書けないスロットの値は運ばない。`chord.js`・`key.js`・`musicxml.js` も読み込む(`score.js` の `columns` が和音と調を使う。`musicxml.js` は段階7a の書き出し・読み込み用)
 - 規則 id はコアと同じ(`contrary`・`leap`・`ambitus` など)。旧 id は ruleset の `legacyId` にあり、`RENAMED`(engine.js)が保存データの移行に使う。
