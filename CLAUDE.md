@@ -129,7 +129,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## UI 基盤(dojo-shared ui)
 
-- 使っている版: **ui 0.3.0**(`vendor/dojo-shared/ui/VERSION`)。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
+- 使っている版: **ui 0.7.0**(`vendor/dojo-shared/ui/VERSION`)。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
 - 保存: `DojoUI.createStore`(上の「5. 保存」)。書き出し・読み込み: `DojoUI.backup`。
 - テーマ: 見出し行の右上の ⚙(`DojoUI.menu`。D68)の中の「配色」プルダウン `#themeSel`(`DojoUI.theme`・`bindChoice`。D54。保存キーは変えていない)。メニューの色は `css/app.css` の `--dojo-menu-*`。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。
 - 言語: 仕組みだけ読み込み、日本語だけ(`DojoUI.i18n.init({langs: ['ja']})`。D53)。

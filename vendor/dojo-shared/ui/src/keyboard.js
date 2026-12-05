@@ -15,7 +15,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.5.0';
+  const version = '0.7.0';
   const BLACK = new Set([1, 3, 6, 8, 10]);
   const isBlack = (m) => BLACK.has(((m % 12) + 12) % 12);
   const nameC = (m) => 'C' + (Math.floor(m / 12) - 1);

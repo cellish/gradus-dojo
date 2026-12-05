@@ -38,7 +38,7 @@ body{background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",system-ui,
 /* The gear sits at the top right of the header, out of the flow, so it does not push the tabs or add a line */
 .head-row{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px}
 .gear{position:absolute;top:0;right:0;z-index:30}
-.gear .btn{min-width:34px;padding:4px 8px}
+.gear{--dojo-gear-size:34px} /* the ⚙ (ui .dojo-gear) is a square as tall as .btn */
 header{display:flex;flex-direction:column;gap:4px;min-width:0;padding-right:44px}
 .eyebrow{margin:0;font-size:12px;letter-spacing:.06em;color:var(--muted)}
 h1{margin:0;font-family:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:clamp(26px,4vw,34px);line-height:1.25;text-wrap:balance}

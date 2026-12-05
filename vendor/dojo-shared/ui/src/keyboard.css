@@ -1,4 +1,4 @@
-/* dojo-shared ui — keyboard.css (ui 0.5.0)
+/* dojo-shared ui — keyboard.css (ui 0.7.0)
  * The look of DojoUI.keyboard (keyboard.js), after D30: white keys rounded at the two front corners, black keys
  * about 6/10 of a white key, a pressed key lights up and sinks (its bottom edge thins from 3px to 1px), red and
  * green only for the judgement, which also shows ✓ / ✕. Shapes and sizes are Voicing Dojo's.
@@ -33,9 +33,9 @@
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3px;
   font-size: 9px; font-weight: 700; line-height: 1.1;
 }
-/* pressed: lights up and sinks (D30(b)) */
-.dojo-kb-w.is-on { background: var(--kb-on, #bfdbfe); color: var(--kb-on-ink, #1e3a8a); border-bottom-width: 1px; }
-.dojo-kb-b.is-on { background: var(--kb-on-black, #2563eb); border-color: var(--kb-on-black, #2563eb); border-bottom: 1px solid #000; }
+/* pressed: lights up and sinks (D30(b)); the default colour is D84's navy (D) */
+.dojo-kb-w.is-on { background: var(--kb-on, #b9cde3); color: var(--kb-on-ink, #1d3a57); border-bottom-width: 1px; }
+.dojo-kb-b.is-on { background: var(--kb-on-black, #2f5d8a); border-color: var(--kb-on-black, #2f5d8a); border-bottom: 1px solid #000; }
 /* the next notes (not while pressed), and a strip under the lowest of them */
 .dojo-kb-w.is-hint:not(.is-on) { background: var(--kb-hint, #fdecb4); color: #78350f; }
 .dojo-kb-b.is-hint:not(.is-on) { background: var(--kb-hint-black, #d9a85c); }

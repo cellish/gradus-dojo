@@ -4,6 +4,8 @@
  *           --dojo-menu-sub: var(--ink-2); --dojo-menu-soft: var(--soft); --dojo-menu-accent: var(--accent);
  *           --dojo-menu-accent-ink: var(--on-accent); }   (the text on a chosen button; default: --dojo-menu-bg)
  * The button itself is styled by the app (its own button class), so it matches the app's other buttons.
+ * The ⚙ button also takes .dojo-gear (ui 0.7.0, QUEUE T113): a square as tall as the app's other top buttons
+ * (the app sets --dojo-gear-size) with a 20px gear SVG (<span class="dojo-ico" data-ico="gear">) and no text.
  */
 .dojo-menu { position: relative; display: inline-flex; }
 .dojo-menu > .dojo-pop {
@@ -49,3 +51,12 @@
 .dojo-pop .dojo-row > select { font: inherit; font-size: 12.5px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--dojo-menu-line, #8886); background: var(--dojo-menu-bg, Canvas); }
 /* narrow screens: a row's choices wrap under its label */
 @media (max-width: 520px) { .dojo-pop .dojo-row { flex-wrap: wrap; gap: 6px 12px; } }
+
+/* ---- the ⚙ button (ui 0.7.0, QUEUE T113) ----
+ * The doubled class outweighs an app's own two-class button rule (.btn.icon) whichever file loads last. */
+.dojo-gear.dojo-gear {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box;
+  width: var(--dojo-gear-size, 36px); height: var(--dojo-gear-size, 36px); min-width: 0; min-height: 0;
+  padding: 0; line-height: 1;
+}
+.dojo-gear > .dojo-ico { width: var(--dojo-gear-icon, 20px); height: var(--dojo-gear-icon, 20px); }

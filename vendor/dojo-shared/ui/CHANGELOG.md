@@ -2,6 +2,22 @@
 
 保存・言語・テーマの部品(`DojoUI`)。版番号の上げ方は `../CLAUDE.md`。タグは `ui-v<版>`(例 `ui-v0.1.0`)。
 
+## 0.7.0(2026-12-05)
+QUEUE T113(⚙のボタンを全アプリで同じ大きさの絵にし、「設定」の文字を消す。作者の確認 2026-12-05)。今までの関数の形と動きは変わらない(各ファイルの `version` だけが 0.7.0 になる)。
+- `src/menu.js`: `icon('gear')`(歯車の SVG。8つの歯と真ん中の穴。地球儀・◐ と同じく 16×16・`currentColor`・読み上げない)。`init()` は空の `<span class="dojo-ico" data-ico="gear">` にも入れる。読み込んだページでは、`init()` を待たずにページを読み終えた時点(`DOMContentLoaded`)でも入れる(起動に時間のかかるアプリで⚙が空のボタンに見えないように)
+- `src/menu.css`: ⚙のボタンの決まり `.dojo-gear`。正方形で、1辺は `--dojo-gear-size`(既定 36px。アプリが上部のほかのボタンの高さを入れる)、歯車は `--dojo-gear-icon`(既定 20px)。余白は 0。アプリのボタンの class(`.btn.icon` など)と並べて付け、色・枠・角の丸みはアプリのボタンのまま
+- 文字の「⚙」は OS とフォントで大きさ・形が変わる(13〜20px とまちまちだった)ので SVG にした。ボタンの横の「設定」の文字は書かない(`aria-label`・`title` の「設定」は残す)
+- 確かめ: `test/menu.test.js` の `icon` に歯車を足した。`demo/` の6章の⚙を歯車に
+
+アプリ側の移し方: `src/` を写し直す。⚙のボタンに `dojo-gear` を足し、中身を `<span class="dojo-ico" data-ico="gear"></span>` にする(「設定」の文字は消す)。`--dojo-gear-size` に上部のほかのボタンの高さを入れる。`DojoUI.menu.init()` を呼ばないボタンは `DojoUI.menu.icon('gear')` を入れる。sw.js の `version` を上げる。
+
+## 0.6.0(2026-12-05)
+QUEUE T103(ボイシング道場の入力と鍵盤の載せ替え)のために、押した鍵の色の既定を D84 の D(紺)にした。関数の形と動きは変わらない(各ファイルの `version` だけが 0.6.0 になる)。
+- `src/keyboard.css`: 押した鍵の既定の色を水色・青(`#bfdbfe`・`#2563eb`・文字 `#1e3a8a`)から紺(白鍵 `#b9cde3`・黒鍵 `#2f5d8a`・文字 `#1d3a57`)に。`--kb-on`・`--kb-on-black`・`--kb-on-ink` を入れているアプリは変わらない
+- `demo/keyboard.html`: ライトは D、ダークは明るめの紺(`#9dbbd9`・`#4f7fb0`)
+
+アプリ側の移し方: `src/` を写し直す。鍵盤を使うアプリで押した色を変数で決めていないものは、紺になる(今は使っているアプリが無い)。sw.js の `version` を上げる。
+
 ## 0.5.0(2026-12-05)
 QUEUE T108(⚙のメニューの中身の形をフレージング道場にそろえる。D83)。今までの関数の形と動きは変わらない(各ファイルの `version` だけが 0.5.0 になる)。
 - `src/menu.css`: ⚙の中身の形。見出しつきの区分 `.dojo-sec`(2つ目からは上に線。区分が2つ以上のときに使う)、欄のラベル `.dojo-lbl` と印 `.dojo-ico`、並んだボタン `.dojo-seg`(フレージング道場の `.seg.lang` の形。選んだボタンは `aria-pressed="true"`(または `aria-selected`)でアクセント色に塗る)、`.dojo-row` の中の `<select>`。新しい変数 `--dojo-menu-accent-ink`(選んだボタンの文字の色。既定は `--dojo-menu-bg`)。ポップは中身の幅に合わせ(前はボタンの幅を元に縮んで折り返した)、画面の幅 − 24px で止まる。520px より狭い画面では欄がラベルの下に折り返す
@@ -62,10 +78,10 @@ QUEUE T68(ハモリ道場の載せ替え)のために足した。今までの関
 
 | アプリ | 取り込んだ版 | 確認手順 |
 |---|---|---|
-| GR(gradus-dojo、dev `4865b8a`) | 0.3.0 | `node test/*.test.js`、`tools/storage-check.py`(前の版の保存データと文字列が同じか。`--old` で前の版でも開き直す)、ブラウザで配色の切り替え・保存して再読み込み・オフライン(T67)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 |
-| HA(harmony-dojo、dev `f709160`) | 0.3.0 | `tools/storage-check.py`(前の版 `c13f733` の保存と文字列が同じか、両ページ。`--old` で前の版でも開き直す)、ブラウザで3ページの言語(日英・manifest)・テーマ・オフライン、画素の比較(T68)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 |
-| VL(voice-leading-dojo、dev `125d2fe`) | 0.3.0 | `node --test`、`tools/storage-check.py`(前の版 `d705a48` の保存と文字列が同じか。`--old` で前の版と 7c より前の版でも開き直す)、ブラウザで配色(ダークで数字・ローマ数字・斜線)・保存して再読み込み・オフラインで開いて音が鳴る(T69)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 |
-| RH(reharm-dojo、dev `ee2ead9`) | 0.3.0 | `node --test`、`tools/smoke.py`、`tools/storage-check.py`(前の版 `a78f9a0` の保存と `rehamo:*` の文字列が同じか。`--old` で前の版でも開き直す)、ブラウザで配色(楽譜の描き直し)・保存して再読み込み・オフラインで「全体を再生」(T70)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 |
-| VO(voicing-dojo、dev `cc000c3`) | 0.3.0 | `node --test`、`node tools/storage-check.mjs`(前の版 `389e7d1` の保存と文字列が同じか。コースの通しプレイを含む。`--old` で前の版でも開き直す)、ブラウザで6つのテーマ(前の版と画素の比較)・オフラインで弾いた音(T71)。テーマは `chord_master_prefs_v1` の `theme` を読むだけの窓口で `theme.init` に渡している。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 |
-| PH(phrasing-dojo、dev `d2951f8`) | 0.3.0 | `python3 tools/test.py`(全課題を日英で)、`tools/storage-check.py`(前の版 `383c18d` の保存と文字列が同じか。`--old` で前の版でも開き直す)、ブラウザでテーマ(前の版と画素の比較・ホストの `data-theme`)・日英と manifest・オフラインで鳴る(T73)。テーマは `phrasing-theme` を読むだけの窓口で `theme.init` に渡し、`'auto'` はアプリが書く。言語はブラウザの先頭の言語だけを `env.navigator` で渡す。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 |
-| RY(rhythm-dojo、dev `02f66d6`) | 0.3.0 | `tools/storage-check.py`(前の版 `f8ec94c` の保存と文字列が同じか。作った打鍵で `finish()` した結果を含む。`--old` で前の版でも開き直す)、ブラウザで配色(ライトは前の版と画素の比較、ダークは目で)・結果のグラフの描き直し・オフラインで鳴る(T74)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 |
+| GR(gradus-dojo、dev `dff687a`) | 0.5.0 | `node test/*.test.js`、`tools/storage-check.py`(前の版の保存データと文字列が同じか。`--old` で前の版でも開き直す)、ブラウザで配色の切り替え・保存して再読み込み・オフライン(T67)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 0.5.0(T108): ⚙の中身(区分・並んだボタン・地球儀と ◐ の印)を 1280px と 390px のライトとダークで見る(`overview/experiments/menu/`)。 |
+| HA(harmony-dojo、dev `38ba5df`) | 0.5.0 | `tools/storage-check.py`(前の版 `c13f733` の保存と文字列が同じか、両ページ。`--old` で前の版でも開き直す)、ブラウザで3ページの言語(日英・manifest)・テーマ・オフライン、画素の比較(T68)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 0.5.0(T108): ⚙の中身(区分・並んだボタン・地球儀と ◐ の印)を 1280px と 390px のライトとダークで見る(`overview/experiments/menu/`)。 |
+| VL(voice-leading-dojo、dev `b949d0e`) | 0.5.0 | `node --test`、`tools/storage-check.py`(前の版 `d705a48` の保存と文字列が同じか。`--old` で前の版と 7c より前の版でも開き直す)、ブラウザで配色(ダークで数字・ローマ数字・斜線)・保存して再読み込み・オフラインで開いて音が鳴る(T69)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 0.5.0(T108): ⚙の中身(区分・並んだボタン・地球儀と ◐ の印)を 1280px と 390px のライトとダークで見る(`overview/experiments/menu/`)。 |
+| RH(reharm-dojo、dev `9946fcf`) | 0.5.0 | `node --test`、`tools/smoke.py`、`tools/storage-check.py`(前の版 `a78f9a0` の保存と `rehamo:*` の文字列が同じか。`--old` で前の版でも開き直す)、ブラウザで配色(楽譜の描き直し)・保存して再読み込み・オフラインで「全体を再生」(T70)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 0.5.0(T108): ⚙の中身(区分・並んだボタン・地球儀と ◐ の印)を 1280px と 390px のライトとダークで見る(`overview/experiments/menu/`)。 |
+| VO(voicing-dojo、dev `7003352`) | 0.6.0 | `node --test`、`node tools/storage-check.mjs`(前の版 `389e7d1` の保存と文字列が同じか。コースの通しプレイを含む。`--old` で前の版でも開き直す)、ブラウザで6つのテーマ(前の版と画素の比較)・オフラインで弾いた音(T71)。テーマは `chord_master_prefs_v1` の `theme` を読むだけの窓口で `theme.init` に渡している。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 0.5.0(T108): ⚙の中身(区分・並んだボタン・地球儀と ◐ の印)を 1280px と 390px のライトとダークで見る(`overview/experiments/menu/`)。 0.6.0(T103): 入力と画面の鍵盤を `DojoUI.input`・`DojoUI.keyboard` に。`node --test`・`node tools/audiolog-dump.mjs`(通しプレイの予約した音の列を前の版と比べる)・`node tools/accomp-compare.mjs --base <前の版>`、6つのテーマ×(1280px 1段・390px 2段・390px 1段)の鍵盤を前の版と画素の比較(違ってよいのは押した鍵の色と下の縁だけ。`overview/experiments/vo-kb/`) |
+| PH(phrasing-dojo、dev `3a0e8c5`) | 0.5.0 | `python3 tools/test.py`(全課題を日英で)、`tools/storage-check.py`(前の版 `383c18d` の保存と文字列が同じか。`--old` で前の版でも開き直す)、ブラウザでテーマ(前の版と画素の比較・ホストの `data-theme`)・日英と manifest・オフラインで鳴る(T73)。テーマは `phrasing-theme` を読むだけの窓口で `theme.init` に渡し、`'auto'` はアプリが書く。言語はブラウザの先頭の言語だけを `env.navigator` で渡す。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 0.5.0(T108): ⚙の中身(区分・並んだボタン・地球儀と ◐ の印)を 1280px と 390px のライトとダークで見る(`overview/experiments/menu/`)。 |
+| RY(rhythm-dojo、dev `a1502df`) | 0.5.0 | `tools/storage-check.py`(前の版 `f8ec94c` の保存と文字列が同じか。作った打鍵で `finish()` した結果を含む。`--old` で前の版でも開き直す)、ブラウザで配色(ライトは前の版と画素の比較、ダークは目で)・結果のグラフの描き直し・オフラインで鳴る(T74)。0.3.0(T79): 右上の⚙(`DojoUI.menu`)の開け閉め・Esc・1280px と 390px のライトとダークの画面 0.5.0(T108): ⚙の中身(区分・並んだボタン・地球儀と ◐ の印)を 1280px と 390px のライトとダークで見る(`overview/experiments/menu/`)。 |

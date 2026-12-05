@@ -15,7 +15,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.5.0';
+  const version = '0.7.0';
 
   // Voicing Dojo's keys: A W S E D F T G Y H U J K O L = C to the D an octave above (e.code, so any layout)
   const PC_MAP = {

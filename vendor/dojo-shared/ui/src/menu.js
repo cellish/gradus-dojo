@@ -4,7 +4,8 @@
  *
  * Markup (the app writes it; menu.css gives it a look the app tunes with --dojo-menu-* variables):
  *   <span class="dojo-menu [dojo-menu-right]">
- *     <button type="button" aria-haspopup="true" aria-expanded="false" aria-label="設定">⚙</button>
+ *     <button type="button" class="… dojo-gear" aria-haspopup="true" aria-expanded="false" aria-label="設定" title="設定">
+ *       <span class="dojo-ico" data-ico="gear"></span></button>
  *     <div class="dojo-pop" role="group" aria-label="設定"> … </div>
  *   </span>
  * Behaviour: one menu open at a time (a menu inside an open one keeps it open); clicks inside a pop keep it
@@ -20,6 +21,10 @@
  * or ones that do not fit on a line at 390px, are a <select>. choice() builds either. init() fills each empty
  * .dojo-ico[data-ico] with its SVG (D83: a globe for the language, a half-filled circle ◐ for the theme;
  * SVG rather than emoji so every OS draws the same shape).
+ * The ⚙ button itself (ui 0.7.0, QUEUE T113): a gear SVG instead of the character ⚙, whose size and shape
+ * change with the OS and the font, and no "設定" text beside it (the aria-label and title keep the name).
+ * menu.css gives .dojo-gear a square box (--dojo-gear-size, the height of the app's other top buttons) and a
+ * 20px gear (--dojo-gear-icon).
  */
 (function (root, factory) {
   const ns = factory();
@@ -28,7 +33,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.5.0';
+  const version = '0.7.0';
   const MENU = '.dojo-menu', POP = '.dojo-pop', OPEN = 'is-open';
   let wired = false, doc = null;
 
@@ -38,6 +43,8 @@
     globe: SVG('<circle cx="8" cy="8" r="6.3"/><ellipse cx="8" cy="8" rx="2.7" ry="6.3"/><path d="M1.9 5.7h12.2M1.9 10.3h12.2"/>'),
     // ◐: the left half filled, as the character U+25D0
     theme: SVG('<circle cx="8" cy="8" r="6.3"/><path d="M8 1.7a6.3 6.3 0 0 0 0 12.6z" fill="currentColor" stroke="none"/>'),
+    // the ⚙ button (T113): eight teeth around a hole
+    gear: SVG('<path stroke-linejoin="round" d="M6.67 2.66 6.8 0.8 9.2 0.8 9.33 2.66 10.83 3.29 12.24 2.06 13.94 3.76 12.71 5.17 13.34 6.67 15.2 6.8 15.2 9.2 13.34 9.33 12.71 10.83 13.94 12.24 12.24 13.94 10.83 12.71 9.33 13.34 9.2 15.2 6.8 15.2 6.67 13.34 5.17 12.71 3.76 13.94 2.06 12.24 3.29 10.83 2.66 9.33 0.8 9.2 0.8 6.8 2.66 6.67 3.29 5.17 2.06 3.76 3.76 2.06 5.17 3.29z"/><circle cx="8" cy="8" r="2.3"/>'),
   };
   function icon(name) { return ICONS[name] || ''; }
   function fillIcons(scope) {
@@ -130,6 +137,13 @@
       setOpen(m, false); if (b) b.focus();
       e.stopPropagation();   // the app's own Escape (a dialog, an editor) is not run for this key press
     }, true);
+  }
+
+  // Fill the icons as soon as the page is parsed, so the ⚙ is not an empty button while a slow app is still
+  // starting up (before it calls init()). init() fills any added later.
+  if (typeof document !== 'undefined' && document.querySelectorAll) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => fillIcons(document));
+    else fillIcons(document);
   }
 
   return { version, menu: { init, open, close, isOpen, choice, icon, kindOf } };
