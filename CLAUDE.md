@@ -37,7 +37,7 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 ## ファイル構成
 
 スクリプトは `<script src>` で順に読み込む普通のスクリプトで、モジュール(import/export)ではない。
-`index.html` の読み込み順が依存関係: 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → 浄書の部品(`vendor/dojo-shared/engrave/` の `vendor/vexflow-bravura.js` → `src/geo.js` → `src/engrave.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/playback.js` → 音源(`vendor/dojo-shared/audio/` の `src/schedule.js` → `src/osc.js` → `src/audio.js`。`src/worklet.js` は音源が読む) → UI 基盤(`vendor/dojo-shared/ui/` の `src/i18n.js` → `src/bind.js` → `src/store.js` → `src/pwa.js`) → `js/app.js`。`vendor/dojo-shared/ui/src/theme.js` だけは `<head>` で読み、その場でテーマを決める(ちらつかないように)。
+`index.html` の読み込み順が依存関係: 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → 浄書の部品(`vendor/dojo-shared/engrave/` の `vendor/vexflow-bravura.js` → `src/geo.js` → `src/engrave.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/playback.js` → 音源(`vendor/dojo-shared/audio/` の `src/schedule.js` → `src/osc.js` → `src/audio.js`。`src/worklet.js` は音源が読む) → UI 基盤(`vendor/dojo-shared/ui/` の `src/i18n.js` → `src/bind.js` → `src/store.js` → `src/menu.js` → `src/pwa.js`) → `js/app.js`。`vendor/dojo-shared/ui/src/theme.js` だけは `<head>` で読み、その場でテーマを決める(ちらつかないように)。
 
 | ファイル | 中身 |
 |---|---|
@@ -129,9 +129,9 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## UI 基盤(dojo-shared ui)
 
-- 使っている版: **ui 0.1.0**(`vendor/dojo-shared/ui/VERSION`)。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
+- 使っている版: **ui 0.3.0**(`vendor/dojo-shared/ui/VERSION`)。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
 - 保存: `DojoUI.createStore`(上の「5. 保存」)。書き出し・読み込み: `DojoUI.backup`。
-- テーマ: 見出しの下の「配色: 自動|ライト|ダーク」(`DojoUI.theme`・`bindChoice`。D54)。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。
+- テーマ: 見出し行の右上の ⚙(`DojoUI.menu`。D68)の中の「配色」プルダウン `#themeSel`(`DojoUI.theme`・`bindChoice`。D54。保存キーは変えていない)。メニューの色は `css/app.css` の `--dojo-menu-*`。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。
 - 言語: 仕組みだけ読み込み、日本語だけ(`DojoUI.i18n.init({langs: ['ja']})`。D53)。
 - sw.js: `self.DOJO_SW = {app: 'gradus', version, shell, oldAudio}` と `importScripts('vendor/dojo-shared/ui/src/sw-template.js')`。キャッシュは `gradus-v<番号>`・`gradus-audio`・`gradus-fonts` で、消すのは Gradus の古いキャッシュだけ。登録は `DojoUI.registerSW('./sw.js')`(https のときだけ)。
 - 取り込み直す手順: `dojo-shared/ui/` の `VERSION`・`CHANGELOG.md`・`src/` を `vendor/dojo-shared/ui/` に上書きでコピー → `sw.js` の `version` を上げる → テストと `tools/storage-check.py`、ブラウザでテーマ・保存・オフライン。dojo-shared の `ui/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。

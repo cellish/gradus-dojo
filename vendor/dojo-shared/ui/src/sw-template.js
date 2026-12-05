@@ -1,4 +1,4 @@
-/* dojo-shared ui — sw-template.js (0.1.0)
+/* dojo-shared ui — sw-template.js (0.2.0)
  * The service worker every dojo app uses (ui/docs/DESIGN.md 2.4). Not a page script: the app's own
  * sw.js, at the app's root, sets its settings and then loads this file:
  *
@@ -21,7 +21,7 @@
  */
 (function (sw) {
   'use strict';
-  const TEMPLATE_VERSION = '0.1.0';
+  const TEMPLATE_VERSION = '0.3.0';
   const cfg = sw.DOJO_SW;
   if (!cfg || typeof cfg.app !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(cfg.app) || !Number.isInteger(cfg.version) || !Array.isArray(cfg.shell)) {
     throw new Error('sw-template.js: set self.DOJO_SW = {app, version, shell} before importScripts');

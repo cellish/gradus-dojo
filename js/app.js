@@ -1616,8 +1616,9 @@ if(window.GScore)GScore.waitFonts(()=>{GScore.clearCache();render();});
 // The score is drawn with colours read from CSS, so redraw when the theme changes (also when the OS
 // scheme flips while on 自動).
 const rethemed=()=>{if(window.GScore)GScore.clearCache();render();};
+DojoUI.menu.init();   // the gear at the top right of the header (holds the colour scheme)
 DojoUI.theme.onChange(rethemed);
-DojoUI.bindChoice($('#themeSeg'),{get:DojoUI.theme.get,set:DojoUI.theme.set,onChange:DojoUI.theme.onChange});
+DojoUI.bindChoice($('#themeSel'),{get:DojoUI.theme.get,set:DojoUI.theme.set,onChange:DojoUI.theme.onChange});
 // Language: the mechanism only; the app stays in Japanese for now (D53).
 DojoUI.i18n.init({key:'dojo.gradus.lang.v1',langs:['ja'],fallback:'ja'});
 refreshCfSelect();

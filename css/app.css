@@ -27,14 +27,19 @@
   --err-soft:rgba(255,124,108,.12); --warn-soft:rgba(230,179,90,.11); --play-soft:rgba(144,158,255,.15);
   --shadow:none;
 }
+/* Colours of the shared DojoUI.menu (the gear) come from the app's own tokens, so light and dark both follow */
+:root{--dojo-menu-bg:var(--surface);--dojo-menu-line:var(--hair);--dojo-menu-ink:var(--ink);--dojo-menu-sub:var(--muted);--dojo-menu-soft:var(--surface-2);--dojo-menu-accent:var(--accent)}
 *{box-sizing:border-box}
 html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0;-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans",sans-serif;font-size:14px;line-height:1.65}
 .wrap{max-width:1180px;margin:0 auto;padding-inline:20px;padding-block:28px 56px;display:flex;flex-direction:column;gap:20px}
-.head-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px}
-header{display:flex;flex-direction:column;gap:4px;min-width:0}
+/* The gear sits at the top right of the header, out of the flow, so it does not push the tabs or add a line */
+.head-row{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 24px}
+.gear{position:absolute;top:0;right:0;z-index:30}
+.gear .btn{min-width:34px;padding:4px 8px}
+header{display:flex;flex-direction:column;gap:4px;min-width:0;padding-right:44px}
 .eyebrow{margin:0;font-size:12px;letter-spacing:.06em;color:var(--muted)}
 h1{margin:0;font-family:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;font-weight:700;font-size:clamp(26px,4vw,34px);line-height:1.25;text-wrap:balance}
 h1 small{font-size:.55em;font-weight:600;color:var(--accent);margin-left:.5em;letter-spacing:.04em;white-space:nowrap}
@@ -272,7 +277,7 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .mxbox .mini{display:block;margin-top:8px}
 .crossbox{margin-top:14px;padding-top:4px;border-top:1px dashed var(--hair)}
 .edrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
-/* Each label stays with its buttons, so on a narrow screen the theme group moves to the next line as a whole */
+/* Each label stays with its buttons, so on a narrow screen the group moves to the next line as a whole */
 .edgrp{display:inline-flex;align-items:center;gap:8px}
 .edrow .seg button{white-space:nowrap}
 .edrow .seg button{padding:4px 12px;min-height:28px}

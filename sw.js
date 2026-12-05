@@ -1,10 +1,10 @@
-// Gradus 対位法ドリル — service worker (the shared template, dojo-shared ui 0.1.0; ui/docs/DESIGN.md 2.4)
+// Gradus 対位法ドリル — service worker (the shared template, dojo-shared ui 0.3.0; ui/docs/DESIGN.md 2.4)
 // Raise `version` whenever the app is published: that changes this file, so browsers install the new worker.
 // Pages and JS/CSS: network first (cache: 'no-cache'), the cache only for offline. Audio assets: cache first
 // in gradus-audio, stored on first use. Only Gradus's own caches are ever deleted.
 self.DOJO_SW = {
   app: 'gradus',
-  version: 33,
+  version: 34,
   // audio 0.2.0 numbered the asset names (synth-1.wasm, ...): drop the old names from gradus-audio
   oldAudio: ['synth.wasm', 'dojo-basic.sf2'],
   shell: [
@@ -12,6 +12,7 @@ self.DOJO_SW = {
     './index.html',
     './manifest.webmanifest',
     './css/app.css',
+    './vendor/dojo-shared/ui/src/menu.css',
     './vendor/dojo-shared/core/src/pitch.js',
     './vendor/dojo-shared/core/src/time.js',
     './vendor/dojo-shared/core/src/key.js',
@@ -43,6 +44,7 @@ self.DOJO_SW = {
     './vendor/dojo-shared/ui/src/i18n.js',
     './vendor/dojo-shared/ui/src/bind.js',
     './vendor/dojo-shared/ui/src/store.js',
+    './vendor/dojo-shared/ui/src/menu.js',
     './vendor/dojo-shared/ui/src/pwa.js',
     './js/app.js',
     './js/worker.js',

@@ -19,7 +19,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.1.0';
+  const version = '0.3.0';
   const isPlain = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -92,6 +92,12 @@
       // Called once per run of failures (e.g. the quota is full), again only after a write worked.
       onFail(f) { failSubs.push(f); },
       // Replace everything (an import, a reset): migrate when the data is older, then normalize, then write.
+      // Remove the key (a reset): the data goes back to the defaults; nothing is written until the next save.
+      remove() {
+        if (timer !== null) { timers.clear(timer); timer = null; }
+        store.data = norm(fresh());
+        try { if (storage) storage.removeItem(o.key); return true; } catch (e) { return false; }
+      },
       replace(data, fromKey) {
         const d = isPlain(data) ? data : {};
         store.data = norm(Object.assign(fresh(), o.migrate && fromKey && fromKey !== o.key ? o.migrate(d, fromKey) : d));
@@ -118,6 +124,50 @@
       };
     }
     return store;
+  }
+
+  /* createValue(opts) → value: one key holding one value, for apps that keep each setting under its
+   * own key (harmony-dojo, phrasing-dojo, voicing-dojo). Their keys and stored strings stay exactly as
+   * they are (B8, D25), so the value may be anything the app wrote: a raw string ("dark", "440", "1"),
+   * a JSON array or a JSON object. Small values, so each set() writes at once (no batching).
+   *   key       the key
+   *   legacy    older keys, read only when `key` has nothing (never changed or removed)
+   *   raw       true: the stored string is the value (written with String(v)); default: JSON
+   *   parse / serialize   for other forms (override raw)
+   *   fallback  the value when nothing readable is stored (copied for objects and arrays)
+   *   storage   {getItem, setItem, removeItem} (default localStorage)
+   * value.get() → the current value; set(v) → true when written; remove(); onFail(fn) (once per run
+   * of failures, as createStore); from: the key the value came from (null: nothing stored). */
+  function createValue(opts) {
+    const o = Object.assign({ legacy: [], fallback: null }, opts);
+    if (typeof o.key !== 'string' || !o.key) throw new Error('createValue: key is required');
+    const storage = o.storage !== undefined ? o.storage : defaultStorage();
+    const parse = o.parse || (o.raw ? (s) => s : JSON.parse);
+    const serialize = o.serialize || (o.raw ? (v) => String(v) : JSON.stringify);
+    const fb = () => clone(o.fallback) ?? o.fallback;
+    const failSubs = [];
+    let ok = true, value = fb(), from = null;
+    for (const k of [o.key, ...o.legacy]) {
+      let s = null;
+      try { s = storage ? storage.getItem(k) : null; } catch (e) { s = null; }
+      if (s === null || s === undefined) continue;
+      try { value = parse(s); from = k; break; } catch (e) { /* unreadable: treat the key as absent */ }
+    }
+    const fail = (e) => { if (ok) { ok = false; failSubs.forEach((f) => { try { f(e); } catch (err) { /* keep going */ } }); } return false; };
+    const write = () => {
+      try { if (!storage) throw new Error('no storage'); storage.setItem(o.key, serialize(value)); ok = true; return true; } catch (e) { return fail(e); }
+    };
+    const v = {
+      key: o.key,
+      from,
+      get: () => value,
+      set(x) { value = x; return write(); },
+      remove() { value = fb(); try { if (storage) storage.removeItem(o.key); return true; } catch (e) { return false; } },
+      onFail(f) { failSubs.push(f); },
+    };
+    // A value found only under a legacy key is written to the new key now (the legacy key stays).
+    if (from && from !== o.key) write();
+    return v;
   }
 
   /* ---- Backups: the whole record as one JSON file (Gradus's export format, B5) ---- */
@@ -168,5 +218,5 @@
     },
   };
 
-  return { version, keyName, readFirst, createStore, backup };
+  return { version, keyName, readFirst, createStore, createValue, backup };
 });

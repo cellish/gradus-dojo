@@ -1,0 +1,29 @@
+/* dojo-shared ui — menu.css (ui 0.3.0)
+ * The look of DojoUI.menu (menu.js). An app sets the variables from its own colour tokens, e.g.
+ *   :root { --dojo-menu-bg: var(--sheet); --dojo-menu-line: var(--rule); --dojo-menu-ink: var(--ink);
+ *           --dojo-menu-sub: var(--ink-2); --dojo-menu-soft: var(--soft); --dojo-menu-accent: var(--accent); }
+ * The button itself is styled by the app (its own button class), so it matches the app's other buttons.
+ */
+.dojo-menu { position: relative; display: inline-flex; }
+.dojo-menu > .dojo-pop {
+  display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 40;
+  min-width: 14em; box-sizing: border-box; flex-direction: column; gap: 8px; padding: 10px 12px;
+  background: var(--dojo-menu-bg, Canvas); color: var(--dojo-menu-ink, CanvasText);
+  border: 1px solid var(--dojo-menu-line, #8886); border-radius: 10px;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .35);
+  font-size: 13.5px; line-height: 1.45; text-align: left;
+}
+.dojo-menu.is-open > .dojo-pop { display: flex; }
+.dojo-menu.dojo-menu-right > .dojo-pop { left: auto; right: 0; }
+/* a heading inside a pop */
+.dojo-pop h3, .dojo-pop .dojo-head { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--dojo-menu-sub, GrayText); }
+/* a labelled control on one line: <label class="dojo-row">配色 <select>…</select></label> */
+.dojo-pop .dojo-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--dojo-menu-sub, GrayText); }
+.dojo-pop .dojo-row > select, .dojo-pop .dojo-row > input { color: var(--dojo-menu-ink, CanvasText); }
+/* an item that does something: <button class="dojo-opt">コピー<small>説明</small></button> */
+.dojo-pop .dojo-opt { all: unset; box-sizing: border-box; cursor: pointer; padding: 5px 8px; border-radius: 6px; color: var(--dojo-menu-ink, CanvasText); }
+.dojo-pop .dojo-opt small { display: block; color: var(--dojo-menu-sub, GrayText); font-size: 11px; }
+.dojo-pop .dojo-opt:hover, .dojo-pop .dojo-opt:focus-visible, .dojo-pop .dojo-opt[aria-pressed="true"] { background: var(--dojo-menu-soft, #8882); }
+.dojo-pop .dojo-opt:focus-visible { outline: 2px solid var(--dojo-menu-accent, Highlight); outline-offset: -2px; }
+.dojo-pop .dojo-opt[aria-pressed="true"] { font-weight: 700; }
+.dojo-pop .dojo-opt[hidden] { display: none; }
