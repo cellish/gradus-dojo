@@ -2,6 +2,24 @@
 
 書法の部品(`DojoCore`)。版番号の上げ方は `../CLAUDE.md`。タグは `core-v<版>`(例 `core-v0.1.0`)。
 
+## 0.15.0(2026-12-05)
+QUEUE T106(D82)。コード名の表示に、dim・半減七を丸印で書く選択肢を足した。**既定の文字列と判定は変わらない**(ほかのファイルは版の番号だけ)。
+- `formatChord(c, { dim: 'circle' })`: dim → `°`、dim7 → `°7`、m7b5 → `ø7`(`C♯°7/E`・`Bø7`・`E♭°`)。ほかの種類と `style: 'ascii'` は変わらない。`dim` の既定は `'text'`(今までの `Cdim`・`Cdim7`・`Cm7(♭5)`)。知らない値は RangeError
+- 種類表 `data/chord-qualities.json`(と `.js`): dim・dim7・m7b5 に `displayCircle`(丸印の接尾辞)を足し、`_about` に D82 と欄の説明。丸印の形はもとから別名にあるので、`parseChord` で読み直すと同じ和音(保存の形と読める書き方は変わらない)
+- テスト `core/test/chord.test.js` に1件(全種類 × 根音 × 分数コードで、既定は今と同じ文字列、丸印は3種類だけが変わり、読み直すと同じ)
+
+アプリ側の移し方: 変える所は無い。丸印を選べるようにするアプリ(QUEUE T107)は `src/chord.js` と `data/chord-qualities.js` をコピーし直し、表示のときに `formatChord(c, { dim: DojoUI.chordName.get().dim })` と書く(ui 0.8.0)。AD は種類表をコピーし直す(`ChordQualityTableTests` が見ない欄が増えるだけ)。
+
+## 0.14.0(2026-12-05)
+QUEUE T89(A10 の部品。D61・D62・D64)。伴奏・リズムの型(dojo-pattern/1)から音の列を作る `playback.js` を足した。**判定は変わらない**(ほかのファイルは版の番号だけ)。設計と決定は `core/docs/PLAYBACK.md`。
+
+- `playback.js`(新規。`pitch.js`・`chord.js` の後に読む): `checkPattern`(形を調べ、読めない形は場所と理由つきの例外)・`expandPattern(pattern, {segments, from})`(区間に打点を並べる)・`swingBeat(beat, {ratio, map})`(`offbeat`・`linear`)・`patternNotes(placed, {bpm, origin, swing, resolve})`(秒の音の列 `{t, midi, dur, vel, part}`)。打点の名札 `role` の意味は知らず、高さはアプリの `resolve` が返す(D61)
+- `bassRoles(config)`: 名札 root・fifth・third・approach の標準の答え方(D61)。設定は `rootLow`・`slash`・`fifth`(`chord` なら `noFifth` も)・`fifthTop`・`noThird`・`approach`。**標準の値は QUEUE D75 で決めるので既定値を持たない**(足りなければ名前と説明を並べた例外)
+- テスト `core/test/playback.test.js`(25件): 形と規則の1つずつ、RH の7スタイル(4/4・3/4、テンポ2つ、途中から、一部の範囲)が RH の今の規則(`core/test/helpers/rh-a10.js` に写した)と同じ音の列、RH・AD・PH の設定を `bassRoles` に渡すと今のルートと5度がそのまま出ること、隣に reharm-dojo があれば実物の `rangeEvents` との一致(全収録曲 × 7スタイル、259通り・31,788音)。型の値・規則をわざと崩すと落ちることも確かめた
+- 試作 `tools/a10/proto.js` は、比べる関数 `compare` だけを残して core の関数を使うようにした。RH・PH・VO の比べ(T76)は core 0.14.0 でも全部一致(RH 31,788音・PH 964音・VO 13,024音)
+
+アプリ側の移し方: 今は変える所は無い(使うのは RH・VO の載せ替え、QUEUE T91・T92)。使うアプリは `src/playback.js` をコピーして `chord.js` と種類表の後に読み込む。
+
 ## 0.13.0(2026-11-29)
 QUEUE T48(D48。浄書の前準備)。楽譜データに**弱起**と**省ける休符**を足した。**判定は変わらない**(GR・VL・RH の parity テストを含む `node --test` が全部通る)。**弱起の無い楽譜の MusicXML の書き出しは前と同じ文字列**(見本14ファイルが1文字ずつ同じ。GR の調性版の全解答例と厳格版の例 128 通りを、GR の `toScore` から 0.12.0 と 0.13.0 で書き出して比べ、全部同じだった)。
 
@@ -274,6 +292,7 @@ QUEUE T12(VL の音高の計算をコアに置き換える)で足りなかった
 |---|---|---|
 | GR | 0.12.0 | node test/engine.test.js(判定の記録 test/baseline/ との照合を含む)と node test/tonal.test.js(調性版。課題集10題 × 第1〜5類の解答例 test/tonal-solutions.json が合格すること)と 1280/390px の画面。版を上げたら core/test/gr-rules-parity.test.js と tonal-2v.test.js も。楽譜データとの変換(`toScore`・`fromScore`)の往復と、楽譜データを通した記録の照合も engine.test.js にある |
 | VL | 0.12.0(`src/` の全部、`data/chord-qualities`、`data/rulesets/tonal-4v`) | node --test(voice-leading-dojo 直下。test/baseline/examples.json は変えない。`test/gradus.test.mjs` は Gradus の書き出しの読み込み)と 1280/480px の画面。版を上げたら core/test/vl-rules-parity.test.js も。0.10.0 から `overlap`・`augMel`・`seventh`・`ltDouble` もコアが判定する(`coreView` が調と和音を渡す)。段階7c から `musicxml.js`・`score.js`・`chord.js` で Gradus の MusicXML を読む |
-| RH | 0.7.0 | node --test と python3 tools/smoke.py(reharm-dojo 直下)と 1280/480/390px の画面。全収録曲の全音の役割(`roleOf`)と各枠の判定を JSON にして前後で同じこと。版を上げたら core/test/rh-chord-parity.test.js と rh-role-parity.test.js も |
+| RH | 0.14.0(reharm-dojo dev、2026-12-05、T91。`playback.js` も) | node --test と python3 tools/smoke.py(reharm-dojo 直下)と 1280/480/390px の画面。全収録曲の全音の役割(`roleOf`)と各枠の判定を JSON にして前後で同じこと。版を上げたら core/test/rh-chord-parity.test.js と rh-role-parity.test.js も。`playback.js` を変えたら reharm-dojo の `node tools/playback-compare.mjs --base <前の版>`(全曲×7スタイル×2調の音の列が同じ)と、dojo-shared の core/test/playback.test.js(実物の RH と一致) |
 | PH | 0.6.0(`src/pitch.js`・`src/chord.js`・`data/chord-qualities.js`) | python3 tools/test.py(phrasing-dojo 直下。Playwright と Chromium で全課題を日英で通し、「all good」と出れば合格)。種類表を変えたら、9th・sus など鳴らす4音が変わる課題がないかも見る |
+| VO | 0.14.0(voicing-dojo dev、2026-12-05、T92。`src/pitch.js`・`src/chord.js`・`src/playback.js` だけ) | node --test(voicing-dojo 直下)と `node tools/accomp-compare.mjs --base <前の版>`(コース全段・スピードチャレンジ・じっくりモードの伴奏の音の列が前と同じ)。`playback.js` を変えたら dojo-shared の core/test/playback.test.js も |
 | AD | 0.6.0(`data/chord-qualities.json` だけ。Swift なのでコードは使わない) | scripts/test.sh(adlib-dojo 直下。ChordQualityTableTests が vendor/dojo-shared/core/data/ のコピーを読み、StandardLibraryReadingTests が収録20曲の読みを記録と比べる)。種類表を変えたらコピーし直し、Swift の書き写しも直す |

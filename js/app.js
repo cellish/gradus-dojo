@@ -12,6 +12,8 @@ const LEFT=G.LEFT;
 const SAMPLE={'1-dorian-above':'A4 A4 B4 A4 B4 D5 C5 D5 D5 C5 D5'};
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// A chord name in HTML, typeset by the shared part (D81: the chosen font, ♭ ♯ ° ø as chord-symbol glyphs)
+const cnH=nm=>`<span class="dojo-cn">${DojoUI.chordName.html(nm)}</span>`;
 
 /* ================= worker ================= */
 let worker=null,wseq=0;const wwait={};
@@ -226,7 +228,7 @@ function drawTaskSel(){
   // 決めてある長短に無い進行、決めてある進行に無い長短は選べない
   [...$('#progSel').options].forEach(o=>{o.disabled=o.value!=='random'&&sl.mode!=='random'&&!T.progHas(o.value,sl.mode);});
   [...$('#modeSel').options].forEach(o=>{o.disabled=o.value!=='random'&&sl.prog!=='random'&&!T.progHas(sl.prog,o.value);});
-  $('#taskNow').innerHTML=`今の課題: <b>${esc(T.label(t))}</b>(${esc(T.chordNames(t).map(b=>b.join(' ')).join(' | '))})`;
+  $('#taskNow').innerHTML=`今の課題: <b>${esc(T.label(t))}</b>(${T.chordNames(t).map(b=>b.map(cnH).join(' ')).join(' | ')})`;
 }
 // 版の切り替え(DESIGN 4.4)。調性版は「練習」と「記録」だけ
 function setEdition(ed,boot){
@@ -495,7 +497,7 @@ function drawStaffVF(r){
   for(let m=0;m<n;m++)s+=`<text class="mnum" x="${geo.measX[m]+3}" y="${(11*tz).toFixed(1)}">${m+1}</text>`;
   // 調性版: 和音記号(小節の中を等分した位置。今の課題集は1小節に1和音)
   if(tonal())T.chordNames(curTask()).forEach((bar,m)=>{const x0=X[S.findIndex(sl=>sl.m===m)],w=geo.measW[m];
-    bar.forEach((nm,k)=>{s+=`<text class="chordsym" x="${(x0-6+k*w/bar.length).toFixed(1)}" y="${(28*tz).toFixed(1)}">${esc(nm)}</text>`;});});
+    bar.forEach((nm,k)=>{s+=`<text class="chordsym dojo-cn" aria-label="${esc(nm)}" x="${(x0-6+k*w/bar.length).toFixed(1)}" y="${(28*tz).toFixed(1)}">${DojoUI.chordName.svg(nm)}</text>`;});});
   s+=`<g class="vfw">${geo.inner}</g>`;
   if(state.hints&&state.view==='practice'&&!state.playing){const x=X[state.sel];
     hintSet(state.sel).forEach(h=>{s+=`<circle class="hint" cx="${x}" cy="${yOn(cs,h.s)}" r="3"/>`;
@@ -594,7 +596,7 @@ function drawEditor(r){
   const i=state.sel,s=curS[i],c=cf()[s.m],p=curV[i],v=r.iv[i],n=cf().length;
   const ivTxt=v?`<span class="chip ${(!v.cons||v.crossed)?'c-x':v.perfect?'c-p':'c-i'}">${ivName(v)}${v.crossed?'(交差)':''}</span>`:'';
   const pos=state.sp===1||s.m===n-1?`第${s.m+1}小節`:`第${s.m+1}小節 ${beatLabel(s.b)}`;
-  const [lc,lp]=tonal()?['バス','ソプラノ']:['定旋律','対旋律'],chTxt=tonal()?`<span>和音 <b>${esc(T.chordNames(curTask())[s.m].join(' '))}</b></span>`:'';
+  const [lc,lp]=tonal()?['バス','ソプラノ']:['定旋律','対旋律'],chTxt=tonal()?`<span>和音 <b>${T.chordNames(curTask())[s.m].map(cnH).join(' ')}</b></span>`:'';
   $('#edInfo').innerHTML=`<span class="ed-pos">${pos}</span>${chTxt}<span>${lc} <b>${nameOf(c)}</b></span><span>${lp} <b>${p?nameOf(p):s.optRest?'休符':'―'}</b></span>${ivTxt}`;
   const L=editList();
   document.querySelectorAll('[data-act]').forEach(b=>{const a=b.dataset.act;
@@ -1653,6 +1655,10 @@ DojoUI.bindChoice($('#themeSel'),{get:DojoUI.theme.get,set:DojoUI.theme.set,onCh
 DojoUI.bindChoice($('#timbreSel'),{get:()=>timbre,set:setTimbre});
 // Language: the mechanism only; the app stays in Japanese for now (D53).
 DojoUI.i18n.init({key:'dojo.gradus.lang.v1',langs:['ja'],fallback:'ja'});
+// ⚙ コード名 (D81・D82, QUEUE T107) after 表示, after i18n.init so its labels are Japanese. A new dim writing changes the names; a font change needs a redraw
+// only for the score's SVG names (they carry the glyphs), and so does the fonts' finishing loading.
+{const pop=$('#gearMenu .dojo-pop');pop.insertBefore(DojoUI.chordName.section().el,pop.children[1]||null);
+ DojoUI.chordName.onChange(()=>{if(tonal())drawTaskSel();if(window.GScore)GScore.clearCache();render();});}
 refreshCfSelect();
 loadDraft();
 clefFit=measureClefs();render();

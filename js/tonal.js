@@ -121,7 +121,9 @@ function pickTask(sel,cur,redraw,rnd){
 const progHas=(progId,mode)=>!!(progById(progId)&&progById(progId)[mode]);
 const bassOf=t=>t.bass.trim().split(/\s+/).map(GE.N);
 // コード名の表示(B♭・D/F♯ など)。小節ごとの配列の配列
-const chordNames=t=>t.chords.split('|').map(bar=>bar.trim().split(/\s+/).map(x=>DC.formatChord(DC.parseChord(x))));
+// dim・dim7・m7(♭5) follow the ⚙ choice (D82, DojoUI.chordName; absent in the tests, where it is the letter form)
+const chordDim=()=>(typeof DojoUI!=='undefined'&&DojoUI.chordName)?DojoUI.chordName.get().dim:'text';
+const chordNames=t=>t.chords.split('|').map(bar=>bar.trim().split(/\s+/).map(x=>DC.formatChord(DC.parseChord(x),{dim:chordDim()})));
 // コアの楽譜データの chords(t は小節の中を等分した位置。dur は持たない = 次の和音まで)
 function chordsOf(t){
   const out=[];

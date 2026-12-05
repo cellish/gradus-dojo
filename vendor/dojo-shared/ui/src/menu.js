@@ -33,7 +33,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.7.0';
+  const version = '0.9.0';
   const MENU = '.dojo-menu', POP = '.dojo-pop', OPEN = 'is-open';
   let wired = false, doc = null;
 

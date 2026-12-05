@@ -1,0 +1,75 @@
+/* dojo-shared ui — chordname.css (ui 0.8.0, QUEUE T106; decisions D81, D82)
+ * The look of chord names written with DojoUI.chordName.html() (chordname.js): the letters in the chosen font,
+ * and ♭ ♯ ° ø drawn from the chord-symbol glyphs that go with it.
+ *
+ * Three sets (D81). The page's (or any element's) data-chord-font picks one; chordName.init() sets it on <html>.
+ *   p (default): letters Barlow Condensed; ♭ ♯ ° ø from Leland Text's chord-symbol glyphs (SMuFL U+ED60, U+ED62,
+ *                U+E870, U+E871). ♭ ♯ at the size and place they are designed for (the sample page's 案P).
+ *   l:           MuseJazz Text, letters and signs alike (one weight).
+ *   n:           letters Finale Jazz Text (one weight); ♭ ♯ ° ø from Finale Jazz's chord-symbol glyphs.
+ * The fonts are in ../fonts/ with their licences (SIL OFL 1.1, unmodified files; see ui/fonts/SOURCES.md).
+ *
+ * How a sign is drawn: html() keeps the real character (so copying and reading aloud give "B♭7") inside
+ * <span class="dojo-cn-t">, and the sign's span draws the glyph in ::before. Until a set's fonts have loaded
+ * (chordName marks them in <html data-cn-ready>), the real character shows in the fallback font instead.
+ * ° and ø (D82, only when the app writes the circled names) are sized to 45% of the capitals with their bottom at
+ * 50% of them (dim.html's defaults), measured per font; the 7 after them is small and raised.
+ */
+@font-face { font-family: 'Barlow Condensed'; src: url(../fonts/BarlowCondensed-500.woff2) format('woff2'); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; src: url(../fonts/BarlowCondensed-600.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; src: url(../fonts/BarlowCondensed-700.woff2) format('woff2'); font-weight: 700 900; font-display: swap; }
+@font-face { font-family: 'Leland Text'; src: url(../fonts/LelandText.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'MuseJazz Text'; src: url(../fonts/MuseJazzText.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Finale Jazz Text'; src: url(../fonts/FinaleJazzText.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Finale Jazz'; src: url(../fonts/FinaleJazz.woff2) format('woff2'); font-display: block; }
+
+/* the letters of each set; --dojo-cn-fallback is the app's font for anything the set lacks (e.g. ？) */
+:root, [data-chord-font="p"] { --dojo-cn-family: 'Barlow Condensed', 'Arial Narrow', var(--dojo-cn-fallback, sans-serif); --dojo-cn-synth: weight style; }
+[data-chord-font="l"] { --dojo-cn-family: 'MuseJazz Text', var(--dojo-cn-fallback, sans-serif); --dojo-cn-synth: none; }
+[data-chord-font="n"] { --dojo-cn-family: 'Finale Jazz Text', var(--dojo-cn-fallback, sans-serif); --dojo-cn-synth: none; }
+
+/* not loaded yet (or another set's element inside): the real characters, no glyphs */
+:root, [data-chord-font] { --dojo-cn-hide: 1em; --dojo-cn-flat: none; --dojo-cn-sharp: none; --dojo-cn-dim: none; --dojo-cn-half: none; }
+
+/* loaded: the glyphs and the measured size and place of ° and ø (in em of the glyph; dim.html's formula) */
+:root[data-cn-ready~="p"][data-chord-font="p"], :root[data-cn-ready~="p"] [data-chord-font="p"] {
+  --dojo-cn-hide: 0px; --dojo-cn-sym: 'Leland Text';
+  --dojo-cn-flat: "\ED60"; --dojo-cn-sharp: "\ED62"; --dojo-cn-dim: "\E870"; --dojo-cn-half: "\E871";
+  --dojo-cn-dim-fs: .424em; --dojo-cn-dim-top: -.851em; --dojo-cn-dim-ml: .093em; --dojo-cn-dim-mr: .093em;
+  --dojo-cn-half-fs: .414em; --dojo-cn-half-top: -.878em; --dojo-cn-half-ml: .106em; --dojo-cn-half-mr: .106em;
+}
+:root[data-cn-ready~="l"][data-chord-font="l"], :root[data-cn-ready~="l"] [data-chord-font="l"] {
+  --dojo-cn-hide: 0px; --dojo-cn-sym: 'MuseJazz Text';
+  --dojo-cn-flat: "\266D"; --dojo-cn-sharp: "\266F"; --dojo-cn-dim: "\B0"; --dojo-cn-half: "\F8";
+  --dojo-cn-dim-fs: 1.295em; --dojo-cn-dim-top: .215em; --dojo-cn-dim-ml: .02em; --dojo-cn-dim-mr: .012em;
+  --dojo-cn-half-fs: .578em; --dojo-cn-half-top: -.724em; --dojo-cn-half-ml: .053em; --dojo-cn-half-mr: .059em;
+}
+:root[data-cn-ready~="n"][data-chord-font="n"], :root[data-cn-ready~="n"] [data-chord-font="n"] {
+  --dojo-cn-hide: 0px; --dojo-cn-sym: 'Finale Jazz';
+  --dojo-cn-flat: "\ED60"; --dojo-cn-sharp: "\ED62"; --dojo-cn-dim: "\E870"; --dojo-cn-half: "\E871";
+  --dojo-cn-dim-fs: 1.123em; --dojo-cn-dim-top: -.368em; --dojo-cn-dim-ml: .036em; --dojo-cn-dim-mr: .036em;
+  --dojo-cn-half-fs: .748em; --dojo-cn-half-top: -.623em; --dojo-cn-half-ml: .053em; --dojo-cn-half-mr: .053em;
+}
+
+/* a chord name (the app puts the class on the element and html() inside it; weight and size are the app's) */
+.dojo-cn { font-family: var(--dojo-cn-family); font-synthesis: var(--dojo-cn-synth); }
+.dojo-cn .dojo-cn-t { font-size: var(--dojo-cn-hide, 1em); }
+.dojo-cn .dojo-cn-flat::before, .dojo-cn .dojo-cn-sharp::before, .dojo-cn .dojo-cn-dim::before, .dojo-cn .dojo-cn-half::before {
+  font-family: var(--dojo-cn-sym); font-weight: 400; font-synthesis: none;
+}
+.dojo-cn .dojo-cn-flat::before { content: var(--dojo-cn-flat); }
+.dojo-cn .dojo-cn-sharp::before { content: var(--dojo-cn-sharp); }
+.dojo-cn .dojo-cn-dim::before {
+  content: var(--dojo-cn-dim); font-size: var(--dojo-cn-dim-fs); position: relative; top: var(--dojo-cn-dim-top);
+  margin: 0 var(--dojo-cn-dim-mr) 0 var(--dojo-cn-dim-ml); line-height: 0;
+}
+.dojo-cn .dojo-cn-half::before {
+  content: var(--dojo-cn-half); font-size: var(--dojo-cn-half-fs); position: relative; top: var(--dojo-cn-half-top);
+  margin: 0 var(--dojo-cn-half-mr) 0 var(--dojo-cn-half-ml); line-height: 0;
+}
+/* the 7 of °7 and ø7: small and raised, as on lead sheets (the sample pages' value) */
+.dojo-cn .dojo-cn-sup { font-size: .68em; line-height: 0; vertical-align: .52em; }
+
+/* the ⚙ rows (chordName.section()): each button shows a sample, the font buttons in their own font
+ * (menu.css unsets everything on .dojo-seg > button, so the family is given again here) */
+.dojo-seg > button.dojo-cn { font-family: var(--dojo-cn-family); font-synthesis: var(--dojo-cn-synth); font-size: 15px; font-weight: 600; line-height: 1.2; padding: 3px 11px; }

@@ -130,7 +130,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## UI 基盤(dojo-shared ui)
 
-- 使っている版: **ui 0.7.0**(`vendor/dojo-shared/ui/VERSION`)。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
+- 使っている版: **ui 0.9.0**(`vendor/dojo-shared/ui/VERSION`。`src/` と `fonts/`)。コード名(調性版)は `DojoUI.chordName`(QUEUE T107): 文字列は `T.chordNames`(dim の書き方は⚙の選択。調性版の課題に dim は今は無い)、楽譜の上は `<text class="chordsym dojo-cn">` の中を `svg()`、文の中は `cnH()`(HTML)。書き出し(MusicXML・`.gradus.json`)は今までどおり表示の設定に関係しない。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
 - 保存: `DojoUI.createStore`(上の「5. 保存」)。書き出し・読み込み: `DojoUI.backup`。
 - 上部(QUEUE T110): フレージング道場の形の1行(タイトル・版の切り替え `#edSeg`・⚙)と、その下の画面のタブ。⚙ の中は区分「表示」(配色)と「音」(音色 `#timbreSel`)
 - テーマ: ⚙ の「配色」 `#themeSel`(`DojoUI.theme`・`bindChoice`。D54。保存キーは変えていない)。メニューの色は `css/app.css` の `--dojo-menu-*`。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。

@@ -6,6 +6,7 @@
  *   Chord { root: PitchClass, quality: '<種類表の id>', bass: PitchClass | null }
  *   quality は正準の id(長3和音は ''、'm7b5'、'dim7' など)。dim は減3和音(D01)。
  * 表示(D02): 根音・ベースは ♭・♯ の記号、種類は表の display(B♭7・Dm7(♭5)・C/E)。
+ * 丸印(D82、利用者が選ぶ。既定は使わない): formatChord の dim: 'circle' で表の displayCircle(C°・C°7・Cø7)。
  * 入力・データ: 英字(Bb7・Dm7b5)。記号・別名・括弧も受ける。
  * 種類表: Node では core/data/chord-qualities.json を読む。ブラウザ・Worker では chord.js の後に
  *   data/chord-qualities.js を読み込む(DojoCore.loadChordQualities に渡す。core は fetch しない)。
@@ -21,7 +22,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C, readTable) {
   'use strict';
 
-  const version = '0.13.0';
+  const version = '0.15.0';
   const LETTERS = 'CDEFGAB';
   const ACC = { '': 0, '#': 1, '♯': 1, 'b': -1, '♭': -1 };
 
@@ -44,7 +45,10 @@
       if (q.id in byId) throw new Error(`コード種類表の id が重なる: ${JSON.stringify(q.id)}`);
       byId[q.id] = q;
     }
-    for (const q of def.qualities) { put(q.id, q.id); put(q.display, q.id); for (const a of q.aliases || []) put(a, q.id); }
+    for (const q of def.qualities) {
+      put(q.id, q.id); put(q.display, q.id); for (const a of q.aliases || []) put(a, q.id);
+      if (q.displayCircle != null) put(q.displayCircle, q.id);   // the circled form reads back as the same chord
+    }
     table = { list: def.qualities.slice(), byId, byKey };
     return table.list.length;
   }
@@ -94,14 +98,18 @@
 
   /* ---------- 書く ---------- */
   // style: 'display'(既定。D02 の表示: B♭7・Dm7(♭5)・C/E)/ 'ascii'(入力・データの形: Bb7・Dm7b5)
+  // dim(表示のときだけ): 'text'(既定。Cdim・Cdim7・Cm7(♭5))/ 'circle'(D82: C°・C°7・Cø7。表の displayCircle)
   function formatChord(c, opts) {
     const style = (opts && opts.style) || 'display';
+    const dim = (opts && opts.dim) || 'text';
     if (style !== 'display' && style !== 'ascii') throw new RangeError(`style は display か ascii: ${JSON.stringify(style)}`);
+    if (dim !== 'text' && dim !== 'circle') throw new RangeError(`dim は text か circle: ${JSON.stringify(dim)}`);
     const q = c && chordQuality(c.quality);
     if (!q || !C.isPitchClass(c.root) || (c.bass != null && !C.isPitchClass(c.bass))) throw new TypeError(`コードの形ではない: ${JSON.stringify(c)}`);
     const ps = style === 'display' ? 'unicode' : 'ascii';
     const nm = (p) => C.formatPitchClass(p, { style: ps });
-    return nm(c.root) + (style === 'display' ? q.display : q.id) + (c.bass ? '/' + nm(c.bass) : '');
+    const suffix = style === 'ascii' ? q.id : (dim === 'circle' && q.displayCircle != null ? q.displayCircle : q.display);
+    return nm(c.root) + suffix + (c.bass ? '/' + nm(c.bass) : '');
   }
 
   /* ---------- 構成音・役割 ---------- */

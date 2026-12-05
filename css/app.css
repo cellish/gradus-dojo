@@ -266,7 +266,7 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .climax.warn{fill:var(--warn)}
 .distag.pend{fill:var(--faint)}
 /* 調性版: 和音記号と、和音の構成音の役割(度数)の印 */
-.chordsym{font-family:"Noto Sans JP",sans-serif;font-weight:700;font-size:calc(13px*var(--tz,1));fill:var(--ink)}
+.chordsym{font-weight:700;font-size:calc(13px*var(--tz,1));fill:var(--ink)}
 .distag.ct{fill:var(--muted)}
 .lg-nct{color:var(--dis)}
 .legend .lg-text{display:inline}   /* 凡例の span は inline-flex。文の中の「非」で列に割れないように */
