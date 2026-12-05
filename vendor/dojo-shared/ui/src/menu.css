@@ -1,13 +1,16 @@
-/* dojo-shared ui — menu.css (ui 0.3.0)
+/* dojo-shared ui — menu.css (since ui 0.3.0; the inside of the ⚙ since 0.5.0)
  * The look of DojoUI.menu (menu.js). An app sets the variables from its own colour tokens, e.g.
  *   :root { --dojo-menu-bg: var(--sheet); --dojo-menu-line: var(--rule); --dojo-menu-ink: var(--ink);
- *           --dojo-menu-sub: var(--ink-2); --dojo-menu-soft: var(--soft); --dojo-menu-accent: var(--accent); }
+ *           --dojo-menu-sub: var(--ink-2); --dojo-menu-soft: var(--soft); --dojo-menu-accent: var(--accent);
+ *           --dojo-menu-accent-ink: var(--on-accent); }   (the text on a chosen button; default: --dojo-menu-bg)
  * The button itself is styled by the app (its own button class), so it matches the app's other buttons.
  */
 .dojo-menu { position: relative; display: inline-flex; }
 .dojo-menu > .dojo-pop {
   display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 40;
-  min-width: 14em; box-sizing: border-box; flex-direction: column; gap: 8px; padding: 10px 12px;
+  min-width: 14em; box-sizing: border-box;
+  /* as wide as its rows (an absolute box would shrink to the button's width), but inside the screen */
+  width: max-content; max-width: calc(100vw - 24px); flex-direction: column; gap: 8px; padding: 10px 12px;
   background: var(--dojo-menu-bg, Canvas); color: var(--dojo-menu-ink, CanvasText);
   border: 1px solid var(--dojo-menu-line, #8886); border-radius: 10px;
   box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .35);
@@ -27,3 +30,22 @@
 .dojo-pop .dojo-opt:focus-visible { outline: 2px solid var(--dojo-menu-accent, Highlight); outline-offset: -2px; }
 .dojo-pop .dojo-opt[aria-pressed="true"] { font-weight: 700; }
 .dojo-pop .dojo-opt[hidden] { display: none; }
+
+/* ---- the inside of the ⚙ (ui 0.5.0, QUEUE T108): Phrasing Dojo's form ---- */
+/* a headed section; sections after the first are set off by a rule */
+.dojo-pop .dojo-sec { display: flex; flex-direction: column; gap: 8px; }
+.dojo-pop .dojo-sec + .dojo-sec { border-top: 1px solid var(--dojo-menu-line, #8886); padding-top: 10px; }
+/* a row's label, with its icon (D83: the globe for the language, ◐ for the theme) */
+.dojo-pop .dojo-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--dojo-menu-sub, GrayText); }
+.dojo-ico { display: inline-flex; flex: none; width: 15px; height: 15px; }
+.dojo-ico > svg { width: 100%; height: 100%; }
+/* a few choices as buttons side by side; the chosen one is filled with the accent */
+.dojo-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; border: 1px solid var(--dojo-menu-line, #8886); border-radius: 999px; padding: 2px; background: var(--dojo-menu-bg, Canvas); }
+.dojo-seg > button { all: unset; box-sizing: border-box; cursor: pointer; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; line-height: 1.4; white-space: nowrap; color: var(--dojo-menu-sub, GrayText); }
+.dojo-seg > button:hover { color: var(--dojo-menu-ink, CanvasText); }
+.dojo-seg > button[aria-pressed="true"], .dojo-seg > button[aria-selected="true"] { background: var(--dojo-menu-accent, Highlight); color: var(--dojo-menu-accent-ink, var(--dojo-menu-bg, Canvas)); }
+.dojo-seg > button:focus-visible { outline: 2px solid var(--dojo-menu-accent, Highlight); outline-offset: 1px; }
+.dojo-seg > button:disabled { opacity: .35; cursor: not-allowed; }
+.dojo-pop .dojo-row > select { font: inherit; font-size: 12.5px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--dojo-menu-line, #8886); background: var(--dojo-menu-bg, Canvas); }
+/* narrow screens: a row's choices wrap under its label */
+@media (max-width: 520px) { .dojo-pop .dojo-row { flex-wrap: wrap; gap: 6px 12px; } }

@@ -21,7 +21,7 @@
  */
 (function (sw) {
   'use strict';
-  const TEMPLATE_VERSION = '0.3.0';
+  const TEMPLATE_VERSION = '0.5.0';
   const cfg = sw.DOJO_SW;
   if (!cfg || typeof cfg.app !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(cfg.app) || !Number.isInteger(cfg.version) || !Array.isArray(cfg.shell)) {
     throw new Error('sw-template.js: set self.DOJO_SW = {app, version, shell} before importScripts');

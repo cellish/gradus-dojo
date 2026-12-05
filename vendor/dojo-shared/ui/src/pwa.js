@@ -9,7 +9,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.3.0';
+  const version = '0.5.0';
   const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
 
   /* swAllowed({localhost}, env) → null when a worker may be registered here, else the reason.

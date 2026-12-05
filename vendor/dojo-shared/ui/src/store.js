@@ -19,7 +19,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.3.0';
+  const version = '0.5.0';
   const isPlain = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 

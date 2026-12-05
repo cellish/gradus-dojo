@@ -11,7 +11,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.3.0';
+  const version = '0.5.0';
   const ATTRS = ['title', 'aria-label', 'placeholder'];
 
   // Module-level state; init() resets it so tests (and apps that re-init) start clean.

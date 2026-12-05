@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.3.0';
+  const version = '0.5.0';
 
   function bindChoice(el, { get, set, onChange, labels } = {}) {
     const isSelect = el.tagName === 'SELECT';

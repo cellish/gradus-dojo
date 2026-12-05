@@ -1,0 +1,57 @@
+/* dojo-shared ui — keyboard.css (ui 0.5.0)
+ * The look of DojoUI.keyboard (keyboard.js), after D30: white keys rounded at the two front corners, black keys
+ * about 6/10 of a white key, a pressed key lights up and sinks (its bottom edge thins from 3px to 1px), red and
+ * green only for the judgement, which also shows ✓ / ✕. Shapes and sizes are Voicing Dojo's.
+ * The colours come from variables the app sets from its own tokens (token names differ between apps):
+ *   --kb-white, --kb-black (key faces), --kb-line (edges), --kb-label (text),
+ *   --kb-on, --kb-on-black, --kb-on-ink (a pressed key: the app's accent, never a red or green one),
+ *   --kb-hint, --kb-hint-black, --kb-hint-low, --kb-hint-low-black (the next notes, and the lowest of them),
+ *   --kb-band, --kb-band-ink (the left-hand range), --kb-dot (the next chord's notes),
+ *   --kb-good, --kb-bad (the judgement only).
+ * Height: --kb-height (one row, default 120px) and --kb-row-height (each of two rows, default 86px); setting
+ * the element's own height would also hold for two rows and let them overflow.
+ */
+.dojo-kb { position: relative; display: flex; flex-direction: column; width: 100%; height: var(--kb-height, 120px); touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.dojo-kb.dojo-kb-2 { height: auto; }
+.dojo-kb-row { position: relative; display: flex; width: 100%; flex: 1 1 auto; min-height: 0; }
+.dojo-kb.dojo-kb-2 .dojo-kb-row { flex: none; height: var(--kb-row-height, 86px); }
+.dojo-kb-row + .dojo-kb-row { border-top: 3px solid var(--kb-line, #94a3b8); }
+
+.dojo-kb-w {
+  position: relative; flex: 1 1 0%; height: 100%; box-sizing: border-box;
+  background: var(--kb-white, #ffffff); color: var(--kb-label, #64748b);
+  border-left: 1px solid var(--kb-line, #94a3b8); border-right: 1px solid var(--kb-line, #94a3b8);
+  border-bottom: 3px solid var(--kb-line-strong, #64748b); border-radius: 0 0 6px 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 5px;
+  font-size: 10px; font-weight: 700; line-height: 1.15;
+}
+.dojo-kb-b {
+  position: absolute; top: 0; left: 69%; width: 62%; height: 60%; z-index: 10; box-sizing: border-box;
+  background: var(--kb-black, #1f2937); color: var(--kb-black-label, #e5e7eb);
+  border: 1px solid var(--kb-black, #1f2937); border-bottom: 3px solid #000; border-radius: 0 0 5px 5px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3px;
+  font-size: 9px; font-weight: 700; line-height: 1.1;
+}
+/* pressed: lights up and sinks (D30(b)) */
+.dojo-kb-w.is-on { background: var(--kb-on, #bfdbfe); color: var(--kb-on-ink, #1e3a8a); border-bottom-width: 1px; }
+.dojo-kb-b.is-on { background: var(--kb-on-black, #2563eb); border-color: var(--kb-on-black, #2563eb); border-bottom: 1px solid #000; }
+/* the next notes (not while pressed), and a strip under the lowest of them */
+.dojo-kb-w.is-hint:not(.is-on) { background: var(--kb-hint, #fdecb4); color: #78350f; }
+.dojo-kb-b.is-hint:not(.is-on) { background: var(--kb-hint-black, #d9a85c); }
+.dojo-kb-w.is-hint-low:not(.is-on) { box-shadow: inset 0 -9px 0 var(--kb-hint-low, #e6ae52); }
+.dojo-kb-b.is-hint-low:not(.is-on) { box-shadow: inset 0 -9px 0 var(--kb-hint-low-black, #a8762f); }
+/* the judgement: colour and ✓ / ✕, so it does not rest on colour alone */
+.dojo-kb-w.is-good, .dojo-kb-b.is-good { box-shadow: inset 0 0 0 2px var(--kb-good, #16a34a); }
+.dojo-kb-w.is-bad, .dojo-kb-b.is-bad { box-shadow: inset 0 0 0 2px var(--kb-bad, #dc2626); }
+.dojo-kb-w.is-missing, .dojo-kb-b.is-missing { outline: 2px dashed var(--kb-missing, #f59e0b); outline-offset: -4px; }
+.dojo-kb-mark { font-size: 13px; font-weight: 800; line-height: 1; margin-bottom: 2px; }
+.is-good > .dojo-kb-mark { color: var(--kb-good, #16a34a); }
+.is-bad > .dojo-kb-mark { color: var(--kb-bad, #dc2626); }
+.dojo-kb-b > .dojo-kb-mark { font-size: 11px; }
+/* the next chord's notes: a small dot above the label */
+.dojo-kb-w.is-dot::before, .dojo-kb-b.is-dot::before { content: ''; width: 7px; height: 7px; border-radius: 50%; margin-bottom: 3px; background: var(--kb-dot, #3b82f6); }
+/* the left-hand range: a strip across the top of its keys */
+.dojo-kb-band { position: absolute; top: 0; height: 14px; z-index: 11; pointer-events: none; box-sizing: border-box;
+  background: var(--kb-band, rgba(67, 56, 202, .22)); color: var(--kb-band-ink, #3730a3); border-radius: 0 0 4px 4px;
+  font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; overflow: hidden; white-space: nowrap; }
