@@ -35,10 +35,11 @@ DojoUI.theme.init({key:'dojo.gradus.theme.v1',bg:{light:'#ECEEF3',dark:'#121419'
         <button type="button" class="btn icon dojo-gear" aria-haspopup="true" aria-expanded="false" aria-label="設定" title="設定"><span class="dojo-ico" data-ico="gear"></span></button>
         <div class="dojo-pop" role="group" aria-label="設定">
           <div class="dojo-sec"><h3 class="dojo-head">表示</h3>
-            <div class="dojo-row"><span class="dojo-lbl"><span class="dojo-ico" data-ico="theme"></span>配色</span><div class="dojo-seg" role="group" aria-label="配色" id="themeSel"><button type="button" data-v="auto">自動</button><button type="button" data-v="light">ライト</button><button type="button" data-v="dark">ダーク</button></div></div>
+            <div class="dojo-row"><span class="dojo-lbl" aria-hidden="true"><span class="dojo-ico" data-ico="theme"></span></span><div class="dojo-seg" role="group" aria-label="配色" id="themeSel"><button type="button" data-v="auto">自動</button><button type="button" data-v="light">ライト</button><button type="button" data-v="dark">ダーク</button></div></div>
           </div>
           <div class="dojo-sec"><h3 class="dojo-head">音</h3>
-            <label class="dojo-row"><span class="dojo-lbl">音色</span><select id="timbreSel"><option value="organ">チャーチオルガン</option><option value="ha-organ">電子オルガン</option><option value="ha-soft">電子オルガン(やわらか)</option></select></label>
+            <label class="dojo-row"><span class="dojo-lbl">音色</span><select id="timbreSel"><option value="organ">チャーチオルガン</option><option value="ha-organ">電子オルガン</option><option value="ha-soft">電子オルガン(やわらか)</option><option value="piano">ピアノ</option></select></label>
+            <label class="dojo-row"><span class="dojo-lbl">音律</span><select id="temperSel"><option value="equal">平均律</option><option value="pythagorean">ピタゴラス音律</option></select></label>
           </div>
         </div>
       </span>

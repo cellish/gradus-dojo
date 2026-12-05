@@ -281,9 +281,10 @@ function vrange(){if(tonal())return [N('A3').s,N('B5').s];const ss=cf().map(x=>x
 // dojo-organ-1.sf2 in slot 1, as Voice-leading Dojo) or the two synthesised electronic organs of Harmony Dojo
 // (DojoAudio's ha-organ and ha-soft, played on oscillators: no file). DojoAudio fixes `extra` when the player is
 // made, so the player always asks for the organ set; the synthesised timbres do not wait for it.
+// The piano (QUEUE T119) is the basic set's program 0.
 // The cantus and the counterpoint stay slightly left and right, as two parts with their own pan.
 // The note lists come from playback.js (GP), so their times are tested in Node.
-const TIMBRES={organ:{program:19,slot:1},'ha-organ':{synth:'ha-organ'},'ha-soft':{synth:'ha-soft'}};
+const TIMBRES={organ:{program:19,slot:1},'ha-organ':{synth:'ha-organ'},'ha-soft':{synth:'ha-soft'},piano:{program:0}};
 const timbreOf=v=>Object.prototype.hasOwnProperty.call(TIMBRES,v)?v:'organ';
 // A new key of its own (B8), so gradus-v3 keeps its shape; written only when the person picks a timbre.
 const timbreSaved=DojoUI.createValue({key:'dojo.gradus.timbre.v1',raw:true,fallback:'organ'});
@@ -295,6 +296,13 @@ function setTimbre(v){
   timbre=timbreOf(v);timbreSaved.set(timbre);
   if(player){const p=timbreParts(timbre);player.setPart('cf',p.cf);player.setPart('cp',p.cp);}
 }
+// The temperament (QUEUE T119): equal (default) or Pythagorean, pure fifths from the last note of the cantus
+// (the final in Fux's exercises, the tonic in the tonal edition). Its own key, written only when picked.
+const temperSaved=DojoUI.createValue({key:'dojo.gradus.temperament.v1',raw:true,fallback:'equal'});
+const temperOf=v=>GP.TEMPERAMENTS.includes(v)?v:'equal';
+let temper=temperOf(temperSaved.get());
+function setTemper(v){temper=temperOf(v);temperSaved.set(temper);}
+const centsFor=cfNotes=>GP.tuning(temper,cfNotes&&cfNotes[cfNotes.length-1]);
 let playCancels=[];
 // Fetch the SoundFonts and the wasm once the page has settled (no action needed), so the first sound is already the organ.
 // データ節約の設定と file:// では読まない(DojoAudio.prefetch が判断する)。読み終わる前に鳴らしたときは、今までどおり発振器から始まる
@@ -308,16 +316,16 @@ function stopAll(){if(player)player.stop();}
 let heldKey=null,heldIds=[];
 function playSlot(i,dur=1,holdKey=null){if(!ensureAudio()||state.playing)return;stopAll();
   heldKey=null;heldIds=[];   // stopAll has silenced the voices of a key still held
-  const ev=GP.dyad(cf()[curS[i].m],curV[i],dur);
+  const ev=GP.dyad(cf()[curS[i].m],curV[i],dur,centsFor(cf()));
   if(holdKey==null){player.schedule(ev,player.now()+0.02);return;}
-  heldKey=holdKey;heldIds=ev.map(e=>player.noteOn(e.midi,{part:e.part}));}
+  heldKey=holdKey;heldIds=ev.map(e=>player.noteOn(e.midi,{part:e.part,cents:e.cents}));}
 function releaseHeld(m){if(m!==heldKey)return;const ids=heldIds;heldKey=null;heldIds=[];ids.forEach(id=>player.noteOff(id));}
 function playCols(cols){if(!ensureAudio()||state.playing)return;stopAll();
-  player.schedule(GP.cols(cf(),curS,curV,cols),player.now()+0.03);}
+  player.schedule(GP.cols(cf(),curS,curV,cols,undefined,undefined,centsFor(cf())),player.now()+0.03);}
 function playAll(override){
   if(state.playing){stopPlayback();return;}
   if(!ensureAudio())return;stopAll();
-  const r=GP.piece(cf(),curS,override||curV,{...GP.PRACTICE,beat:60/+$('#tempo').value,voices:$('#voiceSel').value}),at=player.now()+0.1;
+  const r=GP.piece(cf(),curS,override||curV,{...GP.PRACTICE,beat:60/+$('#tempo').value,voices:$('#voiceSel').value,cents:centsFor(cf())}),at=player.now()+0.1;
   player.schedule(r.events,at);
   state.playing=true;
   // The cursor follows the audio clock (player.at), not setTimeout from now, so it stays with the sound.
@@ -982,8 +990,8 @@ function playSnippet(){
 }
 function playScore(sc,vals,dyad){
   if(!ensureAudio())return;endLessonPlay();stopAll();const t0=player.now()+0.05;
-  if(dyad){player.schedule(GP.dyad(sc.cf[0],vals[0],1.8),t0);return;}
-  const r=GP.piece(sc.cf,sc.slots,vals,{...GP.EXCERPT,beat:GP.excerptBeat($('#tempo').value)});
+  if(dyad){player.schedule(GP.dyad(sc.cf[0],vals[0],1.8,centsFor(sc.cf)),t0);return;}
+  const r=GP.piece(sc.cf,sc.slots,vals,{...GP.EXCERPT,beat:GP.excerptBeat($('#tempo').value),cents:centsFor(sc.cf)});
   player.schedule(r.events,t0);
   return t0+r.end;   // when it is over, on the audio clock
 }
@@ -1653,6 +1661,7 @@ DojoUI.menu.init();   // the gear at the top right of the header (holds the colo
 DojoUI.theme.onChange(rethemed);
 DojoUI.bindChoice($('#themeSel'),{get:DojoUI.theme.get,set:DojoUI.theme.set,onChange:DojoUI.theme.onChange});
 DojoUI.bindChoice($('#timbreSel'),{get:()=>timbre,set:setTimbre});
+DojoUI.bindChoice($('#temperSel'),{get:()=>temper,set:setTemper});
 // Language: the mechanism only; the app stays in Japanese for now (D53).
 DojoUI.i18n.init({key:'dojo.gradus.lang.v1',langs:['ja'],fallback:'ja'});
 // ⚙ コード名 (D81・D82, QUEUE T107) after 表示, after i18n.init so its labels are Japanese. A new dim writing changes the names; a font change needs a redraw

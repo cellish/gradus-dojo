@@ -69,4 +69,36 @@ t('DojoAudio の予約の部品に通すと、各音が楽譜どおりのサン�
   const chOf=part=>new Set(on.filter(m=>r.events.some(e=>e.part===part&&frame(at+e.t)===m[0]&&e.midi===m[3])).map(m=>m[2]));
   assert.equal(chOf('cf').size,1);assert.equal(chOf('cp').size,1);assert.notDeepEqual([...chOf('cf')],[...chOf('cp')]);
 });
+
+// QUEUE T119: the temperament. Equal adds no cents (the lists stay as before); Pythagorean stacks pure fifths
+// from the reference (the cantus's last note), by spelling.
+t('音律: 平均律は cents を付けない。ピタゴラス音律は終止音から5度を積んだ値(綴りで決まる)',()=>{
+  assert.equal(P.tuning('equal',G.N('D4')),null);
+  assert.equal(P.tuning('pythagorean',null),null);
+  const c=P.tuning('pythagorean',G.N('D4')),F=1200*Math.log2(1.5)-700;
+  near(c(G.N('D4')),0,'終止音');near(c(G.N('D5')),0,'オクターヴ上');
+  near(c(G.N('A4')),F,'5度上');near(c(G.N('G3')),-F,'4度下');near(c(G.N('E4')),2*F,'長2度');
+  near(c(G.N('F#4')),4*F,'長3度(ピタゴラスの長3度 = 平均律 + 7.82)');near(c(G.N('F4')),-3*F,'短3度');
+  near(c(G.N('Bb4')),-4*F,'B♭');
+  // G♯ and A♭ are different notes: 12 fifths apart, the Pythagorean comma (23.46 cents)
+  near(c(G.N('G#4'))-c(G.N('Ab4')),1200*Math.log2(3**12/2**19),'ピタゴラス・コンマ');
+  // the vertical intervals: a fifth is pure (701.955), a major third 407.82
+  const iv=(lo,hi)=>(G.midi(G.N(hi))-G.midi(G.N(lo)))*100+c(G.N(hi))-c(G.N(lo));
+  near(iv('D4','A4'),1200*Math.log2(1.5),'純正な5度');near(iv('C4','E4'),1200*Math.log2(81/64),'ピタゴラスの長3度');
+});
+t('音律: piece・dyad・cols は渡したときだけ cents を付ける(平均律の列は前と同じ)',()=>{
+  const S=G.buildSlots(1,4,[],[]),V=S.map(()=>G.N('A4')),q=0.5;
+  const plain=P.piece(cf,S,V,{...P.PRACTICE,beat:q});
+  assert.ok(plain.events.every(e=>!('cents' in e)));
+  assert.deepEqual(P.piece(cf,S,V,{...P.PRACTICE,beat:q,cents:P.tuning('equal',cf[cf.length-1])}).events,plain.events);
+  const c=P.tuning('pythagorean',cf[cf.length-1]),py=P.piece(cf,S,V,{...P.PRACTICE,beat:q,cents:c});
+  assert.deepEqual(py.events.map(e=>[e.t,e.midi,e.dur,e.part]),plain.events.map(e=>[e.t,e.midi,e.dur,e.part]));
+  py.events.forEach(e=>assert.ok(typeof e.cents==='number'&&Math.abs(e.cents)<100));
+  const d=P.dyad(cf[0],V[0],1,c);assert.equal(d[0].cents,c(cf[0]));assert.equal(d[1].cents,c(V[0]));
+  assert.ok(P.dyad(cf[0],V[0],1).every(e=>!('cents' in e)));
+  const k=P.cols(cf,S,V,[0,1],0.7,0.95,c);assert.equal(k[1].cents,c(V[0]));
+  // the planner takes the cents (retuned channels) without errors
+  const A2=A.createPlanner({sampleRate:48000});A2.setPart('cf',{program:0});A2.setPart('cp',{program:0});
+  A2.add(py.events,0);assert.ok(A2.pump(py.end).length>0);
+});
 console.log(`playback: ${pass} passed`);
