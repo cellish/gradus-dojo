@@ -243,18 +243,24 @@ function setEdition(ed,boot){
   ioMode=null;ioMsg='';if(!mx.inXml)mx.mode=null;
   if(!boot){loadDraft();saveDraft();render();}
 }
-function commit(next){
+// pre runs after the change and before the save and the redraw: a note is played from the new slots
+// (refreshSlots, cheap) before the redraw, so the sound does not wait for it (ui INPUT.md 6.3).
+function commit(next,pre){
   state.hist.push(snapshot());if(state.hist.length>200)state.hist.shift();state.future=[];
-  applySnap(next);state.example=false;state.focus=[];saveDraft();render();
+  applySnap(next);state.example=false;state.focus=[];
+  if(pre){refreshSlots();pre();}
+  saveDraft();render();
 }
 function undo(){if(!state.hist.length)return;state.future.push(snapshot());applySnap(state.hist.pop());state.focus=[];saveDraft();render();}
 function redo(){if(!state.future.length)return;state.hist.push(snapshot());applySnap(state.future.pop());state.focus=[];saveDraft();render();}
-function setNote(i,note,play=true){
-  const s=curS[i];if(!s)return;const root=s.tiedFrom!=null?curS[s.tiedFrom]:s;
-  if(state.fill&&state.fill.locked.has(skey(root))){toast('この音は固定です。点線の枠を埋めてください。');return;}
+// then: runs after the note is played and before the redraw. Returns whether the note was written.
+function setNote(i,note,play=true,then){
+  const s=curS[i];if(!s)return false;const root=s.tiedFrom!=null?curS[s.tiedFrom]:s;
+  if(state.fill&&state.fill.locked.has(skey(root))){toast('この音は固定です。点線の枠を埋めてください。');return false;}
   const cp=JSON.parse(JSON.stringify(state.cp));
   if(note)cp[skey(root)]=note;else delete cp[skey(root)];
-  const sn=snapshot();sn.cp=cp;commit(sn);if(play&&note)playSlot(root.i);
+  const sn=snapshot();sn.cp=cp;commit(sn,()=>{if(play&&note)playSlot(root.i);if(then)then();});
+  return true;
 }
 function restructure(rhythm,ties){
   const before=curS,vb=curV,after=buildSlots(state.sp,cf().length,rhythm,ties),cp={};
@@ -1352,30 +1358,34 @@ function applyPrefs(pf){
 // 綴り: 白鍵は幹音、黒鍵は C♯・E♭・F♯・G♯・B♭(厳格対位法で使う変化音は導音の♯とB♭がほとんどのため)
 const MIDI_SPELL=[[0,0],[0,1],[1,0],[2,-1],[2,0],[3,0],[3,1],[4,0],[4,1],[5,0],[6,-1],[6,0]];
 function midiToNote(m){const [L,a]=MIDI_SPELL[m%12];return {s:(Math.floor(m/12)-1)*7+L,a};}
-let midiAcc=null,midiOn=false;
-const midiInputs=()=>midiAcc?[...midiAcc.inputs.values()].filter(i=>i.state!=='disconnected'):[];
-function bindMidi(){if(midiAcc)for(const inp of midiAcc.inputs.values())inp.onmidimessage=midiOn?onMidi:null;updMidi();}
-function onMidi(e){const d=e.data;if(!d||d.length<3)return;if((d[0]&0xf0)!==0x90||d[2]===0)return;midiNote(d[1]);}
+// Web MIDI is DojoUI.input (QUEUE T104, ui INPUT.md 4): only its 'on' is used, a note is written where the
+// selection is; 'off' is ignored. No PC keys (the arrows and letters edit the score). The spelling stays MIDI_SPELL.
+const noteInput=DojoUI.input.create({pc:false});
+let midiOn=false;
+noteInput.onNote(ev=>{if(ev.type==='on')midiNote(ev.midi);});
+noteInput.midi.onChange(st=>{midiOn=st.state==='ready'||st.state==='no-device';updMidi();});
 function midiNote(m){
   if(!midiOn||state.view==='history'||state.view==='learn'||state.view==='drill'||state.playing||drawer)return;
   const note=midiToNote(m);
   if(note.s<SMIN+1||note.s>SMAX){toast(`${nameOf(note)}は五線に表示できる範囲の外です。`);return;}
-  const i=state.sel;ensureAudio();setNote(i,note);
-  const L=state.fill?editList().filter(x=>!state.fill.locked.has(skey(curS[x]))):editList();
-  const j=L.find(x=>x>i);if(j!=null){state.sel=j;state.focus=[];render();}
+  const i=state.sel;ensureAudio();
+  // Move to the next free slot after the note is played and before the one redraw
+  const next=()=>{const L=state.fill?editList().filter(x=>!state.fill.locked.has(skey(curS[x]))):editList();
+    const j=L.find(x=>x>i);if(j!=null){state.sel=j;state.focus=[];return true;}return false;};
+  if(!setNote(i,note,true,next)&&next())render();
 }
 async function midiEnable(auto){
-  try{midiAcc=await navigator.requestMIDIAccess({sysex:false});}
-  catch(e){midiAcc=null;midiOn=false;updMidi();
+  const st=await noteInput.midi.enable({auto});
+  if(st.state==='off'||st.state==='denied'){
     if(!auto)toast('MIDI機器へのアクセスが許可されませんでした。ブラウザのサイト設定で「MIDIデバイス」を許可してください。Claude上のページでは使えないため、公開したアプリ版をChromeかEdgeで開いてください。');
     return;}
-  midiOn=true;midiAcc.onstatechange=bindMidi;bindMidi();savePrefs();
-  if(!auto){const ins=midiInputs();
+  savePrefs();
+  if(!auto){const ins=st.inputs;
     toast(ins.length?`MIDI鍵盤(${ins.map(i=>i.name||'名称不明').join('、')})を使えます。押した音が選択中の位置に入り、次の位置へ進みます。`:'MIDI入力をオンにしました。鍵盤をつなぐと自動で使えるようになります。');}
 }
-function midiDisable(){midiOn=false;bindMidi();savePrefs();toast('MIDI鍵盤の入力をオフにしました。');}
+function midiDisable(){noteInput.midi.disable();savePrefs();toast('MIDI鍵盤の入力をオフにしました。');}
 function updMidi(){
-  const b=$('#midiBtn'),ins=midiInputs();
+  const b=$('#midiBtn'),ins=noteInput.midi.status().inputs;
   b.setAttribute('aria-pressed',midiOn);b.classList.toggle('nodev',midiOn&&!ins.length);
   b.textContent=!midiOn?'MIDI鍵盤を使う':ins.length?`MIDI: ${ins[0].name||'鍵盤'}${ins.length>1?` ほか${ins.length-1}台`:''}`:'MIDI: 鍵盤が未接続';
   b.title=midiOn?'クリックでMIDI入力をオフにします':'MIDI鍵盤から音を入力します(Chrome・Edge)';
@@ -1619,7 +1629,7 @@ applyPrefs(pf);
 // 版: URL(?ed=tonal、Claude 上のページ向けに #ed=tonal も)があればそれ、無ければ前回の版
 {const q=new URLSearchParams(location.search).get('ed'),h=(location.hash.match(/ed=(tonal|strict)/)||[])[1],ed=q||h||pf.edition;
   if(ed==='tonal'){tdirty=true;setEdition('tonal',true);}}
-if(navigator.requestMIDIAccess){
+if(noteInput.midi.supported){
   $('#midiBtn').hidden=false;
   $('#midiBtn').addEventListener('click',()=>{if(midiOn)midiDisable();else midiEnable(false);});
   if(pf.midi)midiEnable(true);

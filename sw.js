@@ -4,7 +4,7 @@
 // in gradus-audio, stored on first use. Only Gradus's own caches are ever deleted.
 self.DOJO_SW = {
   app: 'gradus',
-  version: 37,
+  version: 38,
   // audio 0.2.0 numbered the asset names (synth-1.wasm, ...): drop the old names from gradus-audio
   oldAudio: ['synth.wasm', 'dojo-basic.sf2'],
   shell: [
@@ -46,6 +46,7 @@ self.DOJO_SW = {
     './vendor/dojo-shared/ui/src/store.js',
     './vendor/dojo-shared/ui/src/menu.js',
     './vendor/dojo-shared/ui/src/pwa.js',
+    './vendor/dojo-shared/ui/src/input.js',
     './js/app.js',
     './js/worker.js',
     './icons/icon-192.png',

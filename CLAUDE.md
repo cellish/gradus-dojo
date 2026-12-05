@@ -37,7 +37,7 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 ## ファイル構成
 
 スクリプトは `<script src>` で順に読み込む普通のスクリプトで、モジュール(import/export)ではない。
-`index.html` の読み込み順が依存関係: 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → 浄書の部品(`vendor/dojo-shared/engrave/` の `vendor/vexflow-bravura.js` → `src/geo.js` → `src/engrave.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/playback.js` → 音源(`vendor/dojo-shared/audio/` の `src/schedule.js` → `src/osc.js` → `src/audio.js`。`src/worklet.js` は音源が読む) → UI 基盤(`vendor/dojo-shared/ui/` の `src/i18n.js` → `src/bind.js` → `src/store.js` → `src/menu.js` → `src/pwa.js`) → `js/app.js`。`vendor/dojo-shared/ui/src/theme.js` だけは `<head>` で読み、その場でテーマを決める(ちらつかないように)。
+`index.html` の読み込み順が依存関係: 書法コア(`vendor/dojo-shared/core/` の `src/pitch.js` → `src/time.js` → `src/key.js` → `src/chord.js` → `data/chord-qualities.js` → `src/score.js` → `src/rules.js` → `src/rules/motion.js` → `src/rules/melodic.js` → `src/rules/harmonic.js` → `src/musicxml.js` → `data/rulesets/strict-2v.js` → `data/rulesets/tonal-2v.js`) → 浄書の部品(`vendor/dojo-shared/engrave/` の `vendor/vexflow-bravura.js` → `src/geo.js` → `src/engrave.js`) → `js/engine.js` → `js/tonal.js` → `js/exchange.js` → `js/drills.js` → `js/lessons.js` → `js/score.js` → `js/playback.js` → 音源(`vendor/dojo-shared/audio/` の `src/schedule.js` → `src/osc.js` → `src/audio.js`。`src/worklet.js` は音源が読む) → UI 基盤(`vendor/dojo-shared/ui/` の `src/i18n.js` → `src/bind.js` → `src/store.js` → `src/menu.js` → `src/pwa.js` → `src/input.js`) → `js/app.js`。`vendor/dojo-shared/ui/src/theme.js` だけは `<head>` で読み、その場でテーマを決める(ちらつかないように)。
 
 | ファイル | 中身 |
 |---|---|
@@ -65,6 +65,7 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 | `STATUS.md`・`PLAN.md` | 現状のスナップショット / 未完了の作業と未決の全件。 |
 | `docs/` | `DESIGN.md`(設計の決定)、`FUX-EXAMPLES.md`(模範例の書き起こし)、`INVENTORY.md`(部品の棚卸し)。アプリからはリンクしない。 |
 | `sw.js`・`manifest.webmanifest`・`icons/` | PWA。`sw.js` は設定(`self.DOJO_SW`)だけで、中身は UI 基盤の雛形(`importScripts`)。同じサイトのファイルはネットワーク優先(オフライン時だけキャッシュ。音源の `assets/` だけは別のキャッシュにキャッシュ優先。下の「音源」)。アプリのファイルを変えたら `sw.js` の `version` を上げ、新しいファイルは `shell` に足す。 |
+| `tools/midi-check.py` | MIDI の入力の比較(偽の Web MIDI で同じ音を送り、書かれる音・鳴る音・保存と、イベントから鳴らすまでの待ちを記録する。2つの版の出力を比べる)。 |
 | `tools/storage-check.py` | 保存の比較(UI 基盤に載せ替える前の版 `dc75707` が作った保存データ `test/fixtures/storage/` と、読み込み・書き出し・保存の文字列が同じか。`--old` で前の版でも開き直す)。保存にかかわる所を変えたら走らせる。 |
 | `tools/shot.py` | スクリーンショット(1280/390px、ライト/ダーク)。 |
 | `LICENSE` | 著作権表示(All rights reserved)。 |
@@ -133,6 +134,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 - 保存: `DojoUI.createStore`(上の「5. 保存」)。書き出し・読み込み: `DojoUI.backup`。
 - 上部(QUEUE T110): フレージング道場の形の1行(タイトル・版の切り替え `#edSeg`・⚙)と、その下の画面のタブ。⚙ の中は区分「表示」(配色)と「音」(音色 `#timbreSel`)
 - テーマ: ⚙ の「配色」 `#themeSel`(`DojoUI.theme`・`bindChoice`。D54。保存キーは変えていない)。メニューの色は `css/app.css` の `--dojo-menu-*`。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。
+- MIDI 入力(QUEUE T104): `DojoUI.input`(`noteInput`、`pc: false`)の `onNote` の `on` だけを `midiNote` に渡す(綴りは `MIDI_SPELL` のまま。D71)。ボタンは `noteInput.midi.status()` から作り、Web MIDI の無いブラウザ(iPad の Safari など)では出さない。音を書いたら、描き直しの前に鳴らす(`setNote` の `commit(next, pre)`。ui の INPUT.md 6章 3)。入力まわりを変えたら `python3 tools/midi-check.py` で前の版と比べる
 - 言語: 仕組みだけ読み込み、日本語だけ(`DojoUI.i18n.init({langs: ['ja']})`。D53)。
 - sw.js: `self.DOJO_SW = {app: 'gradus', version, shell, oldAudio}` と `importScripts('vendor/dojo-shared/ui/src/sw-template.js')`。キャッシュは `gradus-v<番号>`・`gradus-audio`・`gradus-fonts` で、消すのは Gradus の古いキャッシュだけ。登録は `DojoUI.registerSW('./sw.js')`(https のときだけ)。
 - 取り込み直す手順: `dojo-shared/ui/` の `VERSION`・`CHANGELOG.md`・`src/` を `vendor/dojo-shared/ui/` に上書きでコピー → `sw.js` の `version` を上げる → テストと `tools/storage-check.py`、ブラウザでテーマ・保存・オフライン。dojo-shared の `ui/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。
