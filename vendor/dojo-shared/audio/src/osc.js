@@ -93,7 +93,8 @@
           g.gain.setValueAtTime(level * (key === 51 ? 0.6 : 1.2), t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
         }
         nodes.forEach((x) => { x.start(t); x.stop(t + 0.6); });
-        voices.push({ c: cn, key, start: t, nodes, gain: g, released: true, endAt: t + 0.3 });
+        // release: the fade when everything is stopped (stop()); without it releaseNow gave setTargetAtTime a NaN.
+        voices.push({ c: cn, key, start: t, nodes, gain: g, released: true, endAt: t + 0.3, release: 0.03 });
         return;
       }
       if (c.slot === SYNTH_SLOT && SYNTH_TABLES[c.program]) {

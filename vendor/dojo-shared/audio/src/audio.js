@@ -1,6 +1,7 @@
 /* dojo-shared audio — audio.js
  * DojoAudio.create(opts) → player: the part apps call (audio/docs/DESIGN.md 2.2).
- * Load order: schedule.js, osc.js, audio.js (worklet.js is loaded by the player itself).
+ * Load order: schedule.js, osc.js, (clock.js,) audio.js (worklet.js is loaded by the player itself;
+ * clock.js only for player.clock()).
  *
  * The player knows nothing about chords, keys or scores (D21): it takes notes as
  * {t, midi, dur, vel, part, cents} and plays them through TinySoundFont in an AudioWorklet, or
@@ -9,7 +10,7 @@
  */
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
-  const deps = isNode ? Object.assign({}, require('./schedule.js'), require('./osc.js')) : root.DojoAudio;
+  const deps = isNode ? Object.assign({}, require('./schedule.js'), require('./osc.js'), require('./clock.js')) : root.DojoAudio;
   if (!deps || !deps.createPlanner || !deps.createOscEngine) throw new Error('audio.js must be loaded after schedule.js and osc.js');
   const ns = factory(deps);
   if (isNode) module.exports = ns;
@@ -17,7 +18,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (D) {
   'use strict';
 
-  const VERSION = '0.3.0';
+  const VERSION = '0.6.2';
   const DEFAULTS = {
     base: '',                          // URL of the audio/ directory, ending in '/' (e.g. 'vendor/dojo-shared/audio/')
     sf2: 'assets/dojo-basic-1.sf2',    // relative to base; numbered: see audio/docs/DESIGN.md 2.5
@@ -91,6 +92,12 @@
     const router = D.createRouter();   // synthesised parts (slot 2) go to synthEng, the rest to engine
     let timer = null, unlocking = null, loadedResolve, reqId = 1;
     const waiting = new Map();   // worklet request id -> {resolve, reject}
+    // Keyboard notes (noteOn) by id -> the engine that started them. A note pressed while the SoundFont loads
+    // starts on the oscillators; if the switch comes before its noteOff, that note-off must still reach the
+    // oscillators, or the note rings on (QUEUE T130). Scheduled notes need no such book: schedule() sends a
+    // note's on and off together, to one engine.
+    const keyEngine = new Map();
+    const engineOf = (ch) => (router.isSynth(ch) ? synthEng : engine);
     const player = { state: 'idle', reason: null, onstate: null };
     player.loaded = new Promise((res) => { loadedResolve = res; });
 
@@ -219,9 +226,18 @@
       needCtx();
       const r = planner.noteOn(midi, opt || {}, ctx.currentTime);
       send(r.msgs);
+      const on = r.msgs[r.msgs.length - 1];
+      keyEngine.set(r.id, engineOf(on[2]));
       return r.id;
     };
-    player.noteOff = function (id) { if (planner) send(planner.noteOff(id, ctx.currentTime)); };
+    player.noteOff = function (id) {
+      if (!planner) return;
+      const msgs = planner.noteOff(id, ctx.currentTime), was = keyEngine.get(id);
+      keyEngine.delete(id);
+      send(msgs);
+      // started on another engine (the oscillators, before the SoundFont took over): stop it there too
+      if (msgs.length && was && was !== engineOf(msgs[0][2])) was.post(msgs);
+    };
     /* stop(part?, {hard}): drop queued notes and silence a part, or everything. */
     player.stop = function (part, opt) {
       if (!planner) return;
@@ -259,12 +275,18 @@
       if (!node || player.state !== 'sf2') return Promise.resolve({ engine: engine ? engine.kind : null, voices: osc ? osc.voices() : 0, synthVoices: sv });
       return ask({ type: 'stats' }).then((s) => Object.assign({ engine: 'sf2', synthVoices: sv }, s));
     };
+    /* clock(opts) → a playback clock on this player (clock.js, audio 0.5.0): look-ahead, loop seams,
+     * pause/resume/seek/stop, tempo. See audio/docs/CLOCK.md. Needs src/clock.js loaded. */
+    player.clock = function (opts) {
+      if (typeof D.createClock !== 'function') throw new Error('DojoAudio: load src/clock.js before audio.js to use player.clock()');
+      return D.createClock(player, opts);
+    };
     player.context = function () { return ctx; };
     player.close = function () {
       clearInterval(timer); timer = null;
       listeners.forEach((c) => c());
       if (ctx) ctx.close();
-      ctx = null; planner = null; engine = null; node = null;
+      ctx = null; planner = null; engine = null; node = null; keyEngine.clear();
       setState('idle');
     };
     return player;
