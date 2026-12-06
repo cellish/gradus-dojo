@@ -101,4 +101,49 @@ t('音律: piece・dyad・cols は渡したときだけ cents を付ける(平�
   const A2=A.createPlanner({sampleRate:48000});A2.setPart('cf',{program:0});A2.setPart('cp',{program:0});
   A2.add(py.events,0);assert.ok(A2.pump(py.end).length>0);
 });
+// QUEUE T128 (D86): just intonation. The cantus is Pythagorean; each counterpoint note is pure against the cantus
+// note it starts over (consonances), or Pythagorean (dissonances, and with no cantus note).
+t('純正律: 協和音程は定旋律に対して純正な比、不協和はピタゴラス、定旋律はピタゴラスのまま',()=>{
+  assert.deepEqual(P.TEMPERAMENTS,['equal','pythagorean','just']);
+  assert.equal(P.tuning('just',null),null);
+  const ref=G.N('D4'),j=P.tuning('just',ref),py=P.tuning('pythagorean',ref);
+  const C=r=>1200*Math.log2(r);
+  // the sounding interval in cents from the cantus note cfn to the counterpoint note n
+  const iv=(cfn,n)=>{const a=G.N(cfn),b=G.N(n);return (G.midi(b)-G.midi(a))*100+j(b,a)-j(a);};
+  for(const [cfn,n,want,name] of [
+    ['D4','D4',0,'1度'],['D4','A4',C(3/2),'完全5度'],['D4','G4',C(4/3),'完全4度'],['D4','D5',1200,'8度'],
+    ['D4','F#4',C(5/4),'長3度'],['D4','F4',C(6/5),'短3度'],['D4','B4',C(5/3),'長6度'],['D4','Bb4',C(8/5),'短6度'],
+    ['E4','C5',C(8/5),'短6度(E–C)'],['F4','A5',1200+C(5/4),'長10度'],['D4','F#5',1200+C(5/4),'長3度+8度'],
+    ['A4','F4',-C(5/4),'長3度下'],['E4','C4',-C(5/4),'長3度下(E–C)'],['D4','B3',-C(6/5),'短3度下'],['D4','F3',-C(5/3),'長6度下'],
+    ['D4','E4',C(9/8),'長2度(ピタゴラス)'],['D4','C5',C(16/9),'短7度(ピタゴラス)'],['B3','F4',C(1024/729),'減5度(ピタゴラス)'],
+    ['D4','Gb4',C(8192/6561),'減4度は長3度と同じ高さでも不協和(ピタゴラス)'],
+  ])near(iv(cfn,n),want,name);
+  // the cantus and notes without a cantus note are Pythagorean
+  for(const n of ['D4','F4','E4','Bb3','C#4'])near(j(G.N(n)),py(G.N(n)),n);
+  // a pure major third is the syntonic comma (21.5 cents) narrower than the Pythagorean one
+  near(j(G.N('F#4'),G.N('D4'))-py(G.N('F#4')),-C(81/80),'シントニック・コンマ');
+  // the same counterpoint note differs by the comma over different cantus notes: A4 over D4 (5th) and over F4 (3rd)
+  near(j(G.N('A4'),G.N('D4'))-j(G.N('A4'),G.N('F4')),C(81/80),'同じ A4 でも定旋律で 21.5 セント違う');
+});
+t('純正律: piece・dyad・cols の対旋律はそのとき鳴っている定旋律の音に、掛留(第4類)は鳴り始めの定旋律に合わせる',()=>{
+  const ref=cf[cf.length-1],j=P.tuning('just',ref),q=0.5;
+  const S1=G.buildSlots(1,4,[],[]),V1=notes('A4 A4 C5 D5');
+  const r=P.piece(cf,S1,V1,{...P.PRACTICE,beat:q,cents:j});
+  const cp=r.events.filter(e=>e.part==='cp'),cfe=r.events.filter(e=>e.part==='cf');
+  cp.forEach((e,k)=>near(e.cents,j(V1[k],cf[k]),'第'+(k+1)+'小節'));
+  cfe.forEach((e,k)=>near(e.cents,j(cf[k]),'定旋律'));
+  near(cp[1].cents-cp[0].cents,-1200*Math.log2(81/80),'A4: D4 の上の5度と F4 の上の長3度');
+  // the 4th species: a tied note sounds once, at the pitch it has against the cantus note it starts over
+  const S4=G.buildSlots(4,4,[],[]),tied=S4.findIndex(s=>s.tieTo!=null);
+  assert.ok(tied>=0,'第4類にタイがある');
+  const V4=S4.map(()=>G.N('A4')),r4=P.piece(cf,S4,V4,{...P.PRACTICE,beat:q,cents:j});
+  const at=(S4[tied].m*4+S4[tied].b)*q,e4=r4.events.find(e=>e.part==='cp'&&Math.abs(e.t-at)<1e-9);
+  near(e4.cents,j(V4[tied],cf[S4[tied].m]),'掛留は鳴り始めの定旋律に合わせる');
+  assert.ok(!r4.events.some(e=>e.part==='cp'&&Math.abs(e.t-(S4[S4[tied].tieTo].m*4+S4[S4[tied].tieTo].b)*q)<1e-9),'タイの後ろは鳴らない');
+  const d=P.dyad(G.N('D4'),G.N('F#4'),1,j);near(d[1].cents-d[0].cents,1200*Math.log2(5/4)-400,'dyad');
+  const k=P.cols(cf,S1,V1,[1],0.7,0.95,j);near(k[1].cents,j(V1[1],cf[1]),'cols');
+  // equal and Pythagorean lists are as before (no second argument is looked at)
+  const py=P.tuning('pythagorean',ref);
+  assert.deepEqual(P.piece(cf,S1,V1,{...P.PRACTICE,beat:q,cents:py}).events,P.piece(cf,S1,V1,{...P.PRACTICE,beat:q,cents:n=>py(n)}).events);
+});
 console.log(`playback: ${pass} passed`);

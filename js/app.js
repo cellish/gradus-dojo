@@ -296,8 +296,9 @@ function setTimbre(v){
   timbre=timbreOf(v);timbreSaved.set(timbre);
   if(player){const p=timbreParts(timbre);player.setPart('cf',p.cf);player.setPart('cp',p.cp);}
 }
-// The temperament (QUEUE T119): equal (default) or Pythagorean, pure fifths from the last note of the cantus
-// (the final in Fux's exercises, the tonic in the tonal edition). Its own key, written only when picked.
+// The temperament (QUEUE T119): equal (default), Pythagorean (pure fifths from the last note of the cantus: the
+// final in Fux's exercises, the tonic in the tonal edition) or just (QUEUE T128, D86: the cantus Pythagorean, each
+// counterpoint note pure against the cantus note it starts over; playback.js). Its own key, written only when picked.
 const temperSaved=DojoUI.createValue({key:'dojo.gradus.temperament.v1',raw:true,fallback:'equal'});
 const temperOf=v=>GP.TEMPERAMENTS.includes(v)?v:'equal';
 let temper=temperOf(temperSaved.get());
