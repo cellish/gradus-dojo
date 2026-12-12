@@ -369,7 +369,10 @@
       }
       b.items.forEach((it) => { it.g = noteGeo(it, 0, sg.bar); items.push(it); });
       bars.push({ bar: sg.bar, t0: sg.t0, t1: sg.t1, x: sg.bx, w: sg.pickup ? sg.w : barW, staveX: sg.x, staveW: sg.w, noteStartX: st.getNoteStartX(),
-        pts: barPts(sg.t0, sg.t1, st.getNoteStartX(), st.getNoteEndX(), b.items), pickup: sg.pickup || undefined });
+        pts: barPts(sg.t0, sg.t1, st.getNoteStartX(), st.getNoteEndX(), b.items) });
+      // Only a pickup bar has the key: a key set to undefined is lost in JSON, so a copy of geo (or a
+      // cached one) would no longer equal it.
+      if (sg.pickup) bars[bars.length - 1].pickup = true;
     });
     drawTies(V, ctx, ties.splice(0), col);
     // Ties written in the score (tieNext), possibly reaching into the next or previous system.
@@ -405,5 +408,5 @@
   const ready = () => !!VF() && fontOk;
   const clearCache = () => cache.clear();
 
-  return { version: '0.1.0', engrave, whenReady, ready, failed: () => failed, clearCache, splitDur };
+  return { version: '0.1.1', engrave, whenReady, ready, failed: () => failed, clearCache, splitDur };
 });

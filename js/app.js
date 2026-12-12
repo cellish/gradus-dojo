@@ -1667,7 +1667,7 @@ DojoUI.bindChoice($('#temperSel'),{get:()=>temper,set:setTemper});
 DojoUI.i18n.init({key:'dojo.gradus.lang.v1',langs:['ja'],fallback:'ja'});
 // ⚙ コード名 (D81・D82, QUEUE T107) after 表示, after i18n.init so its labels are Japanese. A new dim writing changes the names; a font change needs a redraw
 // only for the score's SVG names (they carry the glyphs), and so does the fonts' finishing loading.
-{const pop=$('#gearMenu .dojo-pop');pop.insertBefore(DojoUI.chordName.section().el,pop.children[1]||null);
+{const pop=$('#gearMenu .dojo-pop');pop.insertBefore(DojoUI.chordName.section({maj:false}).el,pop.children[1]||null);
  DojoUI.chordName.onChange(()=>{if(tonal())drawTaskSel();if(window.GScore)GScore.clearCache();render();});}
 refreshCfSelect();
 loadDraft();

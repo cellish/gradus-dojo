@@ -55,7 +55,7 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 | `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
 | `vendor/dojo-shared/audio/` | 道場シリーズの共通の音源 `DojoAudio` のコピー(下の「音源」)。**編集しない。** |
 | `vendor/dojo-shared/ui/` | 道場シリーズの UI 基盤 `DojoUI` のコピー(下の「UI 基盤」)。**編集しない。** |
-| `vendor/dojo-shared/engrave/` | 道場シリーズの浄書の部品 `DojoEngrave` のコピー(engrave 0.1.0。VexFlow 5.0.0 を `vendor/` に含む)。**編集しない。** 直すときは dojo-shared で直して版を上げ、写し直す。写し直したら dojo-shared の `engrave/tools/parity/` の GR の比較と、前後のスクリーンショットの比較(`overview/tools/pixdiff.py`)を走らせる。 |
+| `vendor/dojo-shared/engrave/` | 道場シリーズの浄書の部品 `DojoEngrave` のコピー(engrave 0.1.1。VexFlow 5.0.0 を `vendor/` に含む)。**編集しない。** 直すときは dojo-shared で直して版を上げ、写し直す。写し直したら dojo-shared の `engrave/tools/parity/` の GR の比較と、前後のスクリーンショットの比較(`overview/tools/pixdiff.py`)を走らせる。 |
 | `THIRD_PARTY_NOTICES.md` | 同梱・利用している他者の著作物。ライブラリやフォントを足したらここにも書く。 |
 | `test/engine.test.js` | 計算部のテスト。`node test/engine.test.js`。 |
 | `test/exchange.test.js` | MusicXML の書き出し・読み込みのテスト。`node test/exchange.test.js`。 |
@@ -111,7 +111,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## 書法コア(dojo-shared)
 
-- 使っている版: **core 0.15.0**(`vendor/dojo-shared/core/VERSION`)。親フォルダの `dojo-shared/core/` からコピーしたもの。
+- 使っている版: **core 0.16.0**(`vendor/dojo-shared/core/VERSION`)。親フォルダの `dojo-shared/core/` からコピーしたもの。
 - 使っているもの: `pitch.js`(`N`・`midi`・`interval`・`motion` の中身)、楽譜データ `time.js`・`score.js`(`toScore`・`fromScore`。下)、規則エンジン `rules.js`・`rules/*.js`・ruleset `data/rulesets/strict-2v.js`(声部対の規則6つ。`analyze` の `coreView` が判定の入力を作り、`fromCore` が結果を GR の形に戻す)。
 - **楽譜データとの変換**(engine.js の `toScore(g)`・`fromScore(score)`。T26): GR の形 `{sp, cf, above, cp, rhythm, ties}` ⇔ コアの楽譜データ(dojo-score/1)。保存形式 `gradus-v3` は変えない。4/4・4分音符 = 1、対旋律はスロットごとの Event(休符と空の optRest は `[]`、未入力は `null`、タイで続く側は `tieFrom`)、定旋律は小節ごとの全音符。元の `sp`・`rhythm`・`ties` は `meta.gradus` に入れる(配列は音の並びだけでは元に戻らない所があるため)。`meta.gradus` が無い楽譜(MusicXML から読んだものなど)は音の並びから類・リズム型・タイを決める(第2類とタイの無い第4類のように音の並びが同じものは小さい類になる)。`cp` のうち書けないスロットの値は運ばない。`chord.js`・`key.js`・`musicxml.js` も読み込む(`score.js` の `columns` が和音と調を使う。`musicxml.js` は段階7a の書き出し・読み込み用)
 - 規則 id はコアと同じ(`contrary`・`leap`・`ambitus` など)。旧 id は ruleset の `legacyId` にあり、`RENAMED`(engine.js)が保存データの移行に使う。
@@ -130,7 +130,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## UI 基盤(dojo-shared ui)
 
-- 使っている版: **ui 0.9.0**(`vendor/dojo-shared/ui/VERSION`。`src/` と `fonts/`)。コード名(調性版)は `DojoUI.chordName`(QUEUE T107): 文字列は `T.chordNames`(dim の書き方は⚙の選択。調性版の課題に dim は今は無い)、楽譜の上は `<text class="chordsym dojo-cn">` の中を `svg()`、文の中は `cnH()`(HTML)。書き出し(MusicXML・`.gradus.json`)は今までどおり表示の設定に関係しない。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
+- 使っている版: **ui 0.12.0**(`vendor/dojo-shared/ui/VERSION`。`src/` と `fonts/`)。コード名(調性版)は `DojoUI.chordName`(QUEUE T107): 文字列は `T.chordNames`(dim の書き方は⚙の選択。調性版の課題に dim は今は無い)、楽譜の上は `<text class="chordsym dojo-cn">` の中を `svg()`、文の中は `cnH()`(HTML)。書き出し(MusicXML・`.gradus.json`)は今までどおり表示の設定に関係しない。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。
 - 保存: `DojoUI.createStore`(上の「5. 保存」)。書き出し・読み込み: `DojoUI.backup`。
 - 上部(QUEUE T110): フレージング道場の形の1行(タイトル・版の切り替え `#edSeg`・⚙)と、その下の画面のタブ。⚙ の中は区分「表示」(配色)と「音」(音色 `#timbreSel`)
 - テーマ: ⚙ の「配色」 `#themeSel`(`DojoUI.theme`・`bindChoice`。D54。保存キーは変えていない)。メニューの色は `css/app.css` の `--dojo-menu-*`。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。

@@ -12,6 +12,9 @@
  * How a sign is drawn: html() keeps the real character (so copying and reading aloud give "B♭7") inside
  * <span class="dojo-cn-t">, and the sign's span draws the glyph in ::before. Until a set's fonts have loaded
  * (chordName marks them in <html data-cn-ready>), the real character shows in the fallback font instead.
+ * △ (ui 0.10.0, QUEUE T125, only when the app writes maj7 as C△7) is a triangle glyph per set:
+ * Leland Text's chord-symbol U+E873 for p (as tall as the capitals). n and l take Finale Jazz Text's ∆ (U+2206) at the height of their 7:
+ * Finale Jazz's own U+E873 is half that height, and MuseJazz Text has no triangle (Finale Jazz Text is handwritten too).
  * ° and ø (D82, only when the app writes the circled names) are sized to 45% of the capitals with their bottom at
  * 50% of them (dim.html's defaults), measured per font; the 7 after them is small and raised.
  */
@@ -29,24 +32,27 @@
 [data-chord-font="n"] { --dojo-cn-family: 'Finale Jazz Text', var(--dojo-cn-fallback, sans-serif); --dojo-cn-synth: none; }
 
 /* not loaded yet (or another set's element inside): the real characters, no glyphs */
-:root, [data-chord-font] { --dojo-cn-hide: 1em; --dojo-cn-flat: none; --dojo-cn-sharp: none; --dojo-cn-dim: none; --dojo-cn-half: none; }
+:root, [data-chord-font] { --dojo-cn-hide: 1em; --dojo-cn-flat: none; --dojo-cn-sharp: none; --dojo-cn-dim: none; --dojo-cn-half: none; --dojo-cn-maj: none; }
 
 /* loaded: the glyphs and the measured size and place of ° and ø (in em of the glyph; dim.html's formula) */
 :root[data-cn-ready~="p"][data-chord-font="p"], :root[data-cn-ready~="p"] [data-chord-font="p"] {
   --dojo-cn-hide: 0px; --dojo-cn-sym: 'Leland Text';
   --dojo-cn-flat: "\ED60"; --dojo-cn-sharp: "\ED62"; --dojo-cn-dim: "\E870"; --dojo-cn-half: "\E871";
+  --dojo-cn-maj: "\E873"; --dojo-cn-maj-sym: 'Leland Text'; --dojo-cn-maj-fs: 1em; --dojo-cn-maj-top: 0em;
   --dojo-cn-dim-fs: .424em; --dojo-cn-dim-top: -.851em; --dojo-cn-dim-ml: .093em; --dojo-cn-dim-mr: .093em;
   --dojo-cn-half-fs: .414em; --dojo-cn-half-top: -.878em; --dojo-cn-half-ml: .106em; --dojo-cn-half-mr: .106em;
 }
 :root[data-cn-ready~="l"][data-chord-font="l"], :root[data-cn-ready~="l"] [data-chord-font="l"] {
   --dojo-cn-hide: 0px; --dojo-cn-sym: 'MuseJazz Text';
   --dojo-cn-flat: "\266D"; --dojo-cn-sharp: "\266F"; --dojo-cn-dim: "\B0"; --dojo-cn-half: "\F8";
+  --dojo-cn-maj: "\2206"; --dojo-cn-maj-sym: 'Finale Jazz Text'; --dojo-cn-maj-fs: .88em; --dojo-cn-maj-top: 0em;
   --dojo-cn-dim-fs: 1.295em; --dojo-cn-dim-top: .215em; --dojo-cn-dim-ml: .02em; --dojo-cn-dim-mr: .012em;
   --dojo-cn-half-fs: .578em; --dojo-cn-half-top: -.724em; --dojo-cn-half-ml: .053em; --dojo-cn-half-mr: .059em;
 }
 :root[data-cn-ready~="n"][data-chord-font="n"], :root[data-cn-ready~="n"] [data-chord-font="n"] {
   --dojo-cn-hide: 0px; --dojo-cn-sym: 'Finale Jazz';
   --dojo-cn-flat: "\ED60"; --dojo-cn-sharp: "\ED62"; --dojo-cn-dim: "\E870"; --dojo-cn-half: "\E871";
+  --dojo-cn-maj: "\2206"; --dojo-cn-maj-sym: 'Finale Jazz Text'; --dojo-cn-maj-fs: 1em; --dojo-cn-maj-top: 0em;
   --dojo-cn-dim-fs: 1.123em; --dojo-cn-dim-top: -.368em; --dojo-cn-dim-ml: .036em; --dojo-cn-dim-mr: .036em;
   --dojo-cn-half-fs: .748em; --dojo-cn-half-top: -.623em; --dojo-cn-half-ml: .053em; --dojo-cn-half-mr: .053em;
 }
@@ -66,6 +72,11 @@
 .dojo-cn .dojo-cn-half::before {
   content: var(--dojo-cn-half); font-size: var(--dojo-cn-half-fs); position: relative; top: var(--dojo-cn-half-top);
   margin: 0 var(--dojo-cn-half-mr) 0 var(--dojo-cn-half-ml); line-height: 0;
+}
+/* the triangle of maj7 (ui 0.10.0): its own font, since set l takes it from another font than its other signs */
+.dojo-cn .dojo-cn-maj::before {
+  content: var(--dojo-cn-maj); font-family: var(--dojo-cn-maj-sym); font-weight: 400; font-synthesis: none;
+  font-size: var(--dojo-cn-maj-fs); position: relative; top: var(--dojo-cn-maj-top); line-height: 0;
 }
 /* the 7 of °7 and ø7: small and raised, as on lead sheets (the sample pages' value) */
 .dojo-cn .dojo-cn-sup { font-size: .68em; line-height: 0; vertical-align: .52em; }

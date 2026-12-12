@@ -14,7 +14,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
 
-  const version = '0.15.0';
+  const version = '0.16.0';
 
   /* 2音の完全協和の種類: 'fifth'(完全5度と複音程)| 'octave'(完全8度と複音程)| 'unison'(完全1度)| null。
    * 綴りで決める(増4度と減5度、減8度などを区別する)。声部が交差していても同じに数える */

@@ -15,7 +15,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
 
-  const version = '0.15.0';
+  const version = '0.16.0';
   const ALL = ['answer', 'given', 'reference'];
   // 音高・音名の綴りが同じ(オクターヴは見ない)
   const sameName = (p, q) => !!p && !!q && C.sameSpelling(p, q);

@@ -15,10 +15,13 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.9.0';
+  const version = '0.12.0';
   const BLACK = new Set([1, 3, 6, 8, 10]);
   const isBlack = (m) => BLACK.has(((m % 12) + 12) % 12);
   const nameC = (m) => 'C' + (Math.floor(m / 12) - 1);
+  // The roles a key can be coloured by (Adlib Dojo's keyboard: guide tones 3 and 7, the other chord tones, the
+  // scale tones). The app decides which notes have which role; the keyboard only paints them.
+  const TONES = ['guide', 'chord', 'scale'];
 
   /**
    * The keys of a range as rows (pure; tested in Node). The range is widened to start and end on white keys.
@@ -50,7 +53,7 @@
     let rowsOpt = opts.rows == null ? 1 : opts.rows;
     const narrow = opts.narrow || 600, input = opts.input || null;
     const keys = new Map();          // midi → element
-    let labels = {}, hint = { midis: [], low: null }, marks = {}, dots = [], band = null, builtRows = 0;
+    let labels = {}, hint = { midis: [], low: null }, marks = {}, tones = {}, dots = [], band = null, builtRows = 0;
     const offs = [];
     const listen = (t, type, fn, o) => { t.addEventListener(type, fn, o); offs.push(() => t.removeEventListener(type, fn, o)); };
 
@@ -106,6 +109,8 @@
         k.classList.toggle('is-hint', hint.midis.includes(m));
         k.classList.toggle('is-hint-low', hint.low === m);
         k.classList.toggle('is-dot', dots.includes(m));
+        const tn = tones[m];
+        for (const t of TONES) k.classList.toggle('is-tone-' + t, tn === t);
         const mk = marks[m];
         k.classList.toggle('is-good', mk === 'good'); k.classList.toggle('is-bad', mk === 'bad'); k.classList.toggle('is-missing', mk === 'missing');
         let text = labels[m];
@@ -198,6 +203,8 @@
       rows: () => builtRows,
       setHint(midis, { low = null } = {}) { hint = { midis: Array.from(midis || []), low }; paint(); },
       setMarks(m) { marks = Object.assign({}, m || {}); paint(); },
+      // {[midi]: 'guide' | 'chord' | 'scale'}: a fill under the pressed colour and the hint (ui 0.12.0)
+      setTones(t) { tones = Object.assign({}, t || {}); paint(); },
       setLabels(l) { labels = Object.assign({}, l || {}); paint(); },
       setDots(midis) { dots = Array.from(midis || []); paint(); },
       setBand(b) { const had = !!band; band = b || null; if (had !== !!band) build(); else paint(); },

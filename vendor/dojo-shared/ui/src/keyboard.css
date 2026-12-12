@@ -6,6 +6,7 @@
  *   --kb-white, --kb-black (key faces), --kb-line (edges), --kb-label (text),
  *   --kb-on, --kb-on-black, --kb-on-ink (a pressed key: the app's accent, never a red or green one),
  *   --kb-hint, --kb-hint-black, --kb-hint-low, --kb-hint-low-black (the next notes, and the lowest of them),
+ *   --kb-tone-guide, --kb-tone-chord, --kb-tone-scale and their -black (the roles of setTones),
  *   --kb-band, --kb-band-ink (the left-hand range), --kb-dot (the next chord's notes),
  *   --kb-good, --kb-bad (the judgement only).
  * Height: --kb-height (one row, default 120px) and --kb-row-height (each of two rows, default 86px); setting
@@ -36,6 +37,14 @@
 /* pressed: lights up and sinks (D30(b)); the default colour is D84's navy (D) */
 .dojo-kb-w.is-on { background: var(--kb-on, #b9cde3); color: var(--kb-on-ink, #1d3a57); border-bottom-width: 1px; }
 .dojo-kb-b.is-on { background: var(--kb-on-black, #2f5d8a); border-color: var(--kb-on-black, #2f5d8a); border-bottom: 1px solid #000; }
+/* the roles of the notes (setTones, ui 0.12.0; Adlib Dojo's orange guide and chord tones and teal scale tones),
+   under the pressed colour and the hint */
+.dojo-kb-w.is-tone-guide:not(.is-on) { background: var(--kb-tone-guide, #ffb54d); }
+.dojo-kb-b.is-tone-guide:not(.is-on) { background: var(--kb-tone-guide-black, #f48f02); }
+.dojo-kb-w.is-tone-chord:not(.is-on) { background: var(--kb-tone-chord, #ffdfb3); }
+.dojo-kb-b.is-tone-chord:not(.is-on) { background: var(--kb-tone-chord-black, #be740b); }
+.dojo-kb-w.is-tone-scale:not(.is-on) { background: var(--kb-tone-scale, #c5e9ef); }
+.dojo-kb-b.is-tone-scale:not(.is-on) { background: var(--kb-tone-scale-black, #2c7987); }
 /* the next notes (not while pressed), and a strip under the lowest of them */
 .dojo-kb-w.is-hint:not(.is-on) { background: var(--kb-hint, #fdecb4); color: #78350f; }
 .dojo-kb-b.is-hint:not(.is-on) { background: var(--kb-hint-black, #d9a85c); }

@@ -60,3 +60,19 @@
   padding: 0; line-height: 1;
 }
 .dojo-gear > .dojo-ico { width: var(--dojo-gear-icon, 20px); height: var(--dojo-gear-icon, 20px); }
+
+/* ---- folding sections (ui 0.11.0, QUEUE T147): DojoUI.menu.fold() makes a heading (or a fieldset's legend) a button ---- */
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  width: 100%; gap: 8px; padding: 2px 0; border-radius: 4px; font: inherit; letter-spacing: inherit; color: inherit;
+}
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold:hover { color: var(--dojo-menu-ink, CanvasText); }
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold:focus-visible { outline: 2px solid var(--dojo-menu-accent, Highlight); outline-offset: 1px; }
+/* the chevron points down when open, right when folded; drawn with borders so every OS shows the same shape */
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold::after {
+  content: ""; flex: none; width: 6px; height: 6px; margin: 0 3px 2px 0;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform .12s;
+}
+.dojo-pop :is(.dojo-head, legend) > .dojo-fold[aria-expanded="false"]::after { transform: rotate(-45deg); margin: 0 4px 0 0; }
+.dojo-pop .dojo-sec.is-folded > :not(.dojo-head):not(legend) { display: none; }
+@media (prefers-reduced-motion: reduce) { .dojo-pop :is(.dojo-head, legend) > .dojo-fold::after { transition: none; } }

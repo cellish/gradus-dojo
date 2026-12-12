@@ -23,6 +23,14 @@
  * SVG rather than emoji so every OS draws the same shape).
  * The ⚙ button itself (ui 0.7.0, QUEUE T113): a gear SVG instead of the character ⚙, whose size and shape
  * change with the OS and the font, and no "設定" text beside it (the aria-label and title keep the name).
+ * Folding sections (ui 0.11.0, QUEUE T147): a long ⚙ can let each .dojo-sec fold under its heading.
+ * DojoUI.menu.fold(scope, {key, open}) turns each heading (.dojo-head, or a <legend>) into a button with
+ * aria-expanded (Enter and Space work as on any button); a folded section shows only its heading. Which
+ * sections start open is the app's choice: `open` lists their ids (data-fold, else id, else the heading's
+ * data-en, else the position). What the person opens or closes is kept under `key` (one JSON object
+ * {id: 1|0}, written only on a click, so a pop that was never folded leaves no key). Call it after the pop
+ * is assembled (sections added later: call again; one already folded is left alone). A pop with fewer
+ * than two sections is not folded.
  * menu.css gives .dojo-gear a square box (--dojo-gear-size, the height of the app's other top buttons) and a
  * 20px gear (--dojo-gear-icon).
  */
@@ -33,7 +41,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const version = '0.9.0';
+  const version = '0.12.0';
   const MENU = '.dojo-menu', POP = '.dojo-pop', OPEN = 'is-open';
   let wired = false, doc = null;
 
@@ -91,6 +99,42 @@
     return { row, label: txt, control };
   }
 
+  // Which ids are open: the person's own choices ({id: 1|0}) win, then the app's `open` list.
+  // Pure, so a test can run it without a DOM.
+  function foldOpen(ids, saved, open) {
+    const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    const dflt = new Set(open || []);
+    return new Set(ids.filter((id) => (id in s ? !!s[id] : dflt.has(id))));
+  }
+  const FOLDED = 'is-folded';
+  function fold(scope, opts = {}) {
+    const d = (scope && scope.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+    if (!scope || !d) return;
+    const secs = Array.from(scope.querySelectorAll('.dojo-sec'));
+    if (secs.length < 2) return;
+    const headOf = (sec) => Array.from(sec.children).find((c) => c.matches && c.matches('.dojo-head, legend'));
+    const idOf = (sec, i) => sec.dataset.fold || sec.id || (headOf(sec) && headOf(sec).dataset.en) || String(i);
+    const U = typeof globalThis !== 'undefined' ? globalThis.DojoUI : null;   // store.js, if the app loaded it
+    const mk = opts.key && U && U.createValue ? U.createValue({ key: opts.key, fallback: {} }) : null;
+    const saved = () => (mk ? mk.get() : {});
+    const ids = secs.map(idOf);
+    const open = foldOpen(ids, saved(), opts.open);
+    secs.forEach((sec, i) => {
+      const head = headOf(sec); if (!head || sec.dataset.dojoFold === 'on') return;
+      sec.dataset.dojoFold = 'on';
+      const id = ids[i], b = d.createElement('button');
+      b.type = 'button'; b.className = 'dojo-fold';
+      while (head.firstChild) b.appendChild(head.firstChild);   // the heading's own text (and its language swap) moves in
+      head.appendChild(b);
+      const set = (on) => { sec.classList.toggle(FOLDED, !on); b.setAttribute('aria-expanded', String(on)); };
+      set(open.has(id));
+      b.addEventListener('click', () => {
+        const on = sec.classList.contains(FOLDED); set(on);
+        if (mk) mk.set(Object.assign({}, saved(), { [id]: on ? 1 : 0 }));
+      });
+    });
+  }
+
   const buttonOf = (m) => Array.from(m.children).find((c) => c.tagName === 'BUTTON');
   const popOf = (m) => Array.from(m.children).find((c) => c.matches && c.matches(POP));
 
@@ -146,5 +190,5 @@
     else fillIcons(document);
   }
 
-  return { version, menu: { init, open, close, isOpen, choice, icon, kindOf } };
+  return { version, menu: { init, open, close, isOpen, choice, icon, kindOf, fold, foldOpen } };
 });

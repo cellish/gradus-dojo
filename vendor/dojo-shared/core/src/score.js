@@ -39,7 +39,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
 
-  const version = '0.15.0';
+  const version = '0.16.0';
   const SCHEMA = 'dojo-score/1';
   const ROLES = ['given', 'answer', 'reference'];
   const MODES = ['major', 'minor'];

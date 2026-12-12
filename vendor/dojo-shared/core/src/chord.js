@@ -7,6 +7,8 @@
  *   quality は正準の id(長3和音は ''、'm7b5'、'dim7' など)。dim は減3和音(D01)。
  * 表示(D02): 根音・ベースは ♭・♯ の記号、種類は表の display(B♭7・Dm7(♭5)・C/E)。
  * 丸印(D82、利用者が選ぶ。既定は使わない): formatChord の dim: 'circle' で表の displayCircle(C°・C°7・Cø7)。
+ * maj7 の書き方(T125、利用者が選ぶ。既定は今の maj): formatChord の maj: 'M' で M7・M9・mM7、'tri' で △7・△9・m△7。
+ *   表示の接尾辞の maj を書き換えるだけ(majSuffix。maj の付く種類は maj7・maj9・m(maj7) の3つ)。どの形も別名にあるので読み直せる。
  * 入力・データ: 英字(Bb7・Dm7b5)。記号・別名・括弧も受ける。
  * 種類表: Node では core/data/chord-qualities.json を読む。ブラウザ・Worker では chord.js の後に
  *   data/chord-qualities.js を読み込む(DojoCore.loadChordQualities に渡す。core は fetch しない)。
@@ -22,7 +24,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C, readTable) {
   'use strict';
 
-  const version = '0.15.0';
+  const version = '0.16.0';
   const LETTERS = 'CDEFGAB';
   const ACC = { '': 0, '#': 1, '♯': 1, 'b': -1, '♭': -1 };
 
@@ -97,18 +99,40 @@
   }
 
   /* ---------- 書く ---------- */
+  // How "maj" is written in a displayed suffix (QUEUE T125): 'maj' (default; maj7, maj9, m(maj7)), 'M' (M7, M9,
+  // mM7) or 'tri' (△7, △9, m△7). One rule for every quality, so a quality added later with "maj" follows it:
+  // m(maj…) loses its brackets (mM7 and m△7 are unambiguous and are how they are usually written), and a
+  // leading maj becomes M or △. Every result is an alias in the table, so parseChord reads it back.
+  const MAJS = ['maj', 'M', 'tri'];
+  function majSuffix(suffix, maj) {
+    const m = maj == null ? 'maj' : maj;
+    if (!MAJS.includes(m)) throw new RangeError(`maj は maj・M・tri のどれか: ${JSON.stringify(maj)}`);
+    if (m === 'maj' || typeof suffix !== 'string') return suffix;
+    const f = m === 'M' ? 'M' : '△';
+    return suffix.replace(/^m\(maj(\d+)\)/, (_, d) => 'm' + f + d).replace(/^maj/, f);
+  }
+  // The same for a whole displayed name ("Cmaj7/E", "B♭m(maj7)"), for apps that write names themselves.
+  function majName(name, maj) {
+    if (typeof name !== 'string') return name;
+    const x = name.match(/^([A-G][#b♭♯]?)(.*?)(\/[A-Ga-g][#b♭♯]?)?$/u);
+    return x ? x[1] + majSuffix(x[2], maj) + (x[3] || '') : name;
+  }
+
   // style: 'display'(既定。D02 の表示: B♭7・Dm7(♭5)・C/E)/ 'ascii'(入力・データの形: Bb7・Dm7b5)
   // dim(表示のときだけ): 'text'(既定。Cdim・Cdim7・Cm7(♭5))/ 'circle'(D82: C°・C°7・Cø7。表の displayCircle)
+  // maj(表示のときだけ): 'maj'(既定。Cmaj7)/ 'M'(CM7)/ 'tri'(C△7)。T125、majSuffix
   function formatChord(c, opts) {
     const style = (opts && opts.style) || 'display';
     const dim = (opts && opts.dim) || 'text';
+    const maj = (opts && opts.maj) || 'maj';
+    if (!MAJS.includes(maj)) throw new RangeError(`maj は maj・M・tri のどれか: ${JSON.stringify(maj)}`);
     if (style !== 'display' && style !== 'ascii') throw new RangeError(`style は display か ascii: ${JSON.stringify(style)}`);
     if (dim !== 'text' && dim !== 'circle') throw new RangeError(`dim は text か circle: ${JSON.stringify(dim)}`);
     const q = c && chordQuality(c.quality);
     if (!q || !C.isPitchClass(c.root) || (c.bass != null && !C.isPitchClass(c.bass))) throw new TypeError(`コードの形ではない: ${JSON.stringify(c)}`);
     const ps = style === 'display' ? 'unicode' : 'ascii';
     const nm = (p) => C.formatPitchClass(p, { style: ps });
-    const suffix = style === 'ascii' ? q.id : (dim === 'circle' && q.displayCircle != null ? q.displayCircle : q.display);
+    const suffix = style === 'ascii' ? q.id : majSuffix(dim === 'circle' && q.displayCircle != null ? q.displayCircle : q.display, maj);
     return nm(c.root) + suffix + (c.bass ? '/' + nm(c.bass) : '');
   }
 
@@ -174,6 +198,6 @@
   return {
     version,
     loadChordQualities, chordQuality, chordQualityIds,
-    parseQuality, parseChord, formatChord, chordTones, chordSpelling, roleOf,
+    parseQuality, parseChord, formatChord, majSuffix, majName, MAJS: MAJS.slice(), chordTones, chordSpelling, roleOf,
   };
 });
