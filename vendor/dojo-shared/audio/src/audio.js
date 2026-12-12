@@ -18,10 +18,10 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (D) {
   'use strict';
 
-  const VERSION = '0.6.2';
+  const VERSION = '0.8.1';
   const DEFAULTS = {
     base: '',                          // URL of the audio/ directory, ending in '/' (e.g. 'vendor/dojo-shared/audio/')
-    sf2: 'assets/dojo-basic-1.sf2',    // relative to base; numbered: see audio/docs/DESIGN.md 2.5
+    sf2: 'assets/dojo-basic-2.sf2',    // relative to base; numbered: see audio/docs/DESIGN.md 2.5
     extra: null,                       // optional second SoundFont (slot 1), relative to base
     wasm: 'assets/synth-1.wasm',
     worklet: 'src/worklet.js',

@@ -147,13 +147,24 @@
         check(typeof name === 'string' && name, 'part name must be a non-empty string');
         const c = normPart(cfg);
         let p = parts.get(name);
+        const release = [];
         if (!p) {
           check(parts.size < PART_CHANNELS, `at most ${PART_CHANNELS} parts`);
           p = { ch: parts.size, cfg: c };
           parts.set(name, p);
-        } else p.cfg = c;
+        } else {
+          // A note-off goes to the engine the channel is bound to when it arrives. If the part moves to
+          // another slot (or between the SoundFont and the oscillators), the note-offs already queued
+          // would reach the new engine and the notes ringing in the old one would never be released
+          // (heard as a held damper pedal). So release them in the old engine first, before SET_SLOT.
+          if (p.cfg.slot !== c.slot) {
+            release.push([0, EV.ALL_NOTES_OFF, p.ch, 0, 0]);
+            tuning.forEach((x) => { if (x.part === name) release.push([0, EV.ALL_NOTES_OFF, x.ch, 0, 0]); });
+          }
+          p.cfg = c;
+        }
         tuning.forEach((x) => { if (x.part === name) { x.part = null; x.cents = null; } });
-        return setupMsgs(0, p.ch, c);
+        return release.concat(setupMsgs(0, p.ch, c));
       },
       parts() { return [...parts.keys()]; },
       /* For a fresh engine (switching from the oscillators to the SoundFont): returns the setup
