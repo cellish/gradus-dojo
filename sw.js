@@ -4,7 +4,7 @@
 // in gradus-audio, stored on first use. Only Gradus's own caches are ever deleted.
 self.DOJO_SW = {
   app: 'gradus',
-  version: 43,
+  version: 44,
   // audio 0.2.0 numbered the asset names (synth-1.wasm, ...): drop the old names from gradus-audio
   oldAudio: ['synth.wasm', 'dojo-basic.sf2', 'dojo-basic-1.sf2'],
   shell: [
