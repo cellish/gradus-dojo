@@ -1,0 +1,41 @@
+{
+ "saved": {
+  "gradus-v3": "{\"drafts\":{\"1-dorian-above\":{\"cp\":{\"0:0\":{\"s\":30,\"a\":0},\"2:0\":{\"s\":31,\"a\":0}},\"rhythm\":[],\"ties\":[]},\"_seen_1-dorian\":1},\"prefs\":{\"sp\":1,\"mode\":\"dorian\",\"above\":true,\"hint\":false,\"fb\":\"live\",\"ivMode\":\"raw\",\"levels\":{},\"zoom\":1.6,\"tempo\":144,\"midi\":false},\"history\":[],\"stats\":{},\"cfs\":[],\"cfSeq\":0,\"drillStats\":{}}",
+  "gradus-v2": null,
+  "gradus-tonal-v1": null,
+  "gradus-drafts-v1": "{\"drafts\": {\"dorian-above\": [{\"s\": 30, \"a\": 0}, null, {\"s\": 31, \"a\": 0}], \"_seen_dorian\": 1}, \"mode\": \"dorian\", \"above\": true}"
+ },
+ "export": {
+  "app": "gradus",
+  "format": 3,
+  "data": {
+   "drafts": {
+    "1-dorian-above": {
+     "cp": {
+      "0:0": {
+       "s": 30,
+       "a": 0
+      },
+      "2:0": {
+       "s": 31,
+       "a": 0
+      }
+     },
+     "rhythm": [],
+     "ties": []
+    },
+    "_seen_1-dorian": 1
+   },
+   "prefs": {
+    "sp": 1,
+    "mode": "dorian",
+    "above": true
+   },
+   "history": [],
+   "stats": {},
+   "cfs": [],
+   "cfSeq": 0,
+   "drillStats": {}
+  }
+ }
+}

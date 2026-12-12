@@ -4,6 +4,7 @@
   uv run --with playwright python tools/storage-check.py                 compare with the fixtures
   uv run --with playwright python tools/storage-check.py --old DIR       also open this version's data in an older checkout
   uv run --with playwright python tools/storage-check.py --make DIR      (re)make the fixtures with an older checkout
+  uv run --with playwright python tools/storage-check.py --make-main DIR (re)make the main-version saves (DIR: a checkout of main)
 
 The fixtures (test/fixtures/storage/*.json) were made by the version before T67 (dc75707): for each
 raw localStorage state below it recorded what that code wrote on load, the exported record (without
@@ -17,6 +18,9 @@ import functools, http.server, json, os, socketserver, sys, threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, 'test', 'fixtures', 'storage')
+# What the published version (main, v1.0.0) saved for the same raw states (--make-main). The current
+# app must read these saves without errors and show the same record (D25: dev reads what main wrote).
+FIX_MAIN = os.path.join(ROOT, 'test', 'fixtures', 'storage-main')
 KEYS = ['gradus-v3', 'gradus-v2', 'gradus-tonal-v1', 'gradus-drafts-v1']
 
 V2 = {'drafts': {'1-dorian-above': {'cp': {'0:0': {'s': 33, 'a': 0}}, 'rhythm': [], 'ties': []}},
@@ -89,13 +93,22 @@ def main():
     from playwright.sync_api import sync_playwright
     make = sys.argv[sys.argv.index('--make') + 1] if '--make' in sys.argv else None
     old = sys.argv[sys.argv.index('--old') + 1] if '--old' in sys.argv else None
-    here = serve(make or ROOT)
+    make_main = sys.argv[sys.argv.index('--make-main') + 1] if '--make-main' in sys.argv else None
+    here = serve(make or make_main or ROOT)
     other = serve(old) if old else None
     url = lambda s: f'http://127.0.0.1:{s.server_address[1]}/'
     bad = 0
     with sync_playwright() as p:
         b = p.chromium.launch()
         for name, (query, storage) in CASES.items():
+            if make_main:
+                if name == 'tonal': continue   # main has no tonal edition
+                got, errs = run(b, url(here), query, storage)
+                os.makedirs(FIX_MAIN, exist_ok=True)
+                with open(os.path.join(FIX_MAIN, name + '.json'), 'w', encoding='utf-8') as f:
+                    json.dump({'saved': got['saved'], 'export': got['export']}, f, ensure_ascii=False, indent=1)
+                print(f'made main/{name}' + (f'  page errors: {errs}' if errs else ''))
+                continue
             got, errs = run(b, url(here), query, storage)
             path = os.path.join(FIX, name + '.json')
             if make:
@@ -115,6 +128,21 @@ def main():
                 if got['saved']['gradus-v3'] and back['export']['data'] != json.loads(got['saved']['gradus-v3']): diffs.append('old version reads a different record')
             bad += bool(diffs)
             print(('ok   ' if not diffs else 'FAIL ') + name + ('' if not diffs else '  ' + ', '.join(diffs)))
+            mpath = os.path.join(FIX_MAIN, name + '.json')
+            if os.path.exists(mpath):
+                m = json.load(open(mpath, encoding='utf-8'))
+                back, errs3 = run(b, url(here), '', {k: v for k, v in m['saved'].items() if v is not None})
+                d2 = ['page errors: ' + '; '.join(errs3)] if errs3 else []
+                # The save, as main wrote it. The current app may add `edition` and snap `tempo` to its slider step.
+                want = json.loads(m['saved']['gradus-v3']) if m['saved'].get('gradus-v3') else None
+                if want:
+                    got_d = json.loads(json.dumps(back['export']['data']))
+                    for d in (want['prefs'], got_d['prefs']):
+                        d.pop('edition', None); d.pop('tempo', None)
+                    diff = [k for k in want if got_d.get(k) != want[k]]
+                    if diff: d2.append('different record: ' + ', '.join(diff))
+                bad += bool(d2)
+                print(('ok   ' if not d2 else 'FAIL ') + 'main-saved ' + name + ('' if not d2 else '  ' + ', '.join(d2)))
         b.close()
     sys.exit(1 if bad else 0)
 

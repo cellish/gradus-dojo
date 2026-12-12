@@ -1,0 +1,23 @@
+{
+ "saved": {
+  "gradus-v3": "{\"drafts\":{\"_seen_1-dorian-above\":1},\"prefs\":{\"sp\":1,\"mode\":\"dorian\",\"above\":true,\"hint\":false,\"fb\":\"live\",\"ivMode\":\"raw\",\"levels\":{},\"zoom\":1.6,\"tempo\":144,\"midi\":false},\"history\":[],\"stats\":{},\"cfs\":[],\"cfSeq\":0,\"drillStats\":{}}",
+  "gradus-v2": null,
+  "gradus-tonal-v1": null,
+  "gradus-drafts-v1": null
+ },
+ "export": {
+  "app": "gradus",
+  "format": 3,
+  "data": {
+   "drafts": {
+    "_seen_1-dorian-above": 1
+   },
+   "prefs": {},
+   "history": [],
+   "stats": {},
+   "cfs": [],
+   "cfSeq": 0,
+   "drillStats": {}
+  }
+ }
+}

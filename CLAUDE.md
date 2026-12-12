@@ -66,7 +66,7 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 | `docs/` | `DESIGN.md`(設計の決定)、`FUX-EXAMPLES.md`(模範例の書き起こし)、`INVENTORY.md`(部品の棚卸し)。アプリからはリンクしない。 |
 | `sw.js`・`manifest.webmanifest`・`icons/` | PWA。`sw.js` は設定(`self.DOJO_SW`)だけで、中身は UI 基盤の雛形(`importScripts`)。同じサイトのファイルはネットワーク優先(オフライン時だけキャッシュ。音源の `assets/` だけは別のキャッシュにキャッシュ優先。下の「音源」)。アプリのファイルを変えたら `sw.js` の `version` を上げ、新しいファイルは `shell` に足す。 |
 | `tools/midi-check.py` | MIDI の入力の比較(偽の Web MIDI で同じ音を送り、書かれる音・鳴る音・保存と、イベントから鳴らすまでの待ちを記録する。2つの版の出力を比べる)。 |
-| `tools/storage-check.py` | 保存の比較(UI 基盤に載せ替える前の版 `dc75707` が作った保存データ `test/fixtures/storage/` と、読み込み・書き出し・保存の文字列が同じか。`--old` で前の版でも開き直す)。保存にかかわる所を変えたら走らせる。 |
+| `tools/storage-check.py` | 保存の比較(UI 基盤に載せ替える前の版 `dc75707` が作った保存データ `test/fixtures/storage/` と、読み込み・書き出し・保存の文字列が同じか。`--old` で前の版でも開き直す)。公開中の main(v1.0.0)が作った保存 `test/fixtures/storage-main/`(`--make-main main の写し` で作る)を今の版が読めることも見る(D25)。保存にかかわる所を変えたら走らせる。 |
 | `tools/shot.py` | スクリーンショット(1280/390px、ライト/ダーク)。 |
 | `LICENSE` | 著作権表示(All rights reserved)。 |
 
