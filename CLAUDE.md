@@ -25,13 +25,13 @@ node test/engine.test.js        # 計算部のテスト(約35秒。判定の記�
 node test/tonal.test.js         # 調性版(js/tonal.js)のテスト
 node test/exchange.test.js      # MusicXML の書き出し・読み込み(js/exchange.js)のテスト
 node test/playback.test.js      # 再生する音の列(js/playback.js)と、DojoAudio の予約の部品に通したときの時刻
-python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移って実行(キャッシュさせない)。http://localhost:8123/gradus-dojo/ をブラウザで開いて確かめる
+uv run python overview/tools/serve.py   # 別ターミナルで music-dojo/ に移って実行(キャッシュさせない)。http://localhost:8123/gradus-dojo/ をブラウザで開いて確かめる
 ```
 
 - テストが通らないコミットは作らない。
 - `test/baseline/record.json` は、乱数の種と時計を固定した判定・解答探索・出題・ドリルの記録。判定を意図して変えたときだけ `node test/baseline/generate.js` で作り直す(作り直したことをコミットに書く)。
 - `js/engine.js` を変えたら、テストを足す(規則を足したら「違反する例」と「違反しない例」の両方)。
-- 見た目を変えたら、幅 1280px と 390px、ライト/ダークでスクリーンショットを撮って自分の目で確かめる(Playwright が使えれば `python3 tools/shot.py`、なければ手で)。
+- 見た目を変えたら、幅 1280px と 390px、ライト/ダークでスクリーンショットを撮って自分の目で確かめる(Playwright が使えれば `uv run --with playwright python tools/shot.py`、なければ手で)。
 - Playwright が使えない環境では、その旨を実装メモに書く。
 
 ## ファイル構成
@@ -55,7 +55,7 @@ python3 overview/tools/serve.py   # 別ターミナルで music-dojo/ に移っ�
 | `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
 | `vendor/dojo-shared/audio/` | 道場シリーズの共通の音源 `DojoAudio` のコピー(下の「音源」)。**編集しない。** |
 | `vendor/dojo-shared/ui/` | 道場シリーズの UI 基盤 `DojoUI` のコピー(下の「UI 基盤」)。**編集しない。** |
-| `vendor/dojo-shared/engrave/` | 道場シリーズの浄書の部品 `DojoEngrave` のコピー(engrave 0.1.1。VexFlow 5.0.0 を `vendor/` に含む)。**編集しない。** 直すときは dojo-shared で直して版を上げ、写し直す。写し直したら dojo-shared の `engrave/tools/parity/` の GR の比較と、前後のスクリーンショットの比較(`overview/tools/pixdiff.py`)を走らせる。 |
+| `vendor/dojo-shared/engrave/` | 道場シリーズの浄書の部品 `DojoEngrave` のコピー(VexFlow を `vendor/` に含む)。**編集しない。** 直すときは dojo-shared で直して版を上げ、写し直す。写し直したら dojo-shared の `engrave/tools/parity/` の GR の比較と、前後のスクリーンショットの比較(`overview/tools/pixdiff.py`)を走らせる。 |
 | `THIRD_PARTY_NOTICES.md` | 同梱・利用している他者の著作物。ライブラリやフォントを足したらここにも書く。 |
 | `test/engine.test.js` | 計算部のテスト。`node test/engine.test.js`。 |
 | `test/exchange.test.js` | MusicXML の書き出し・読み込みのテスト。`node test/exchange.test.js`。 |
@@ -111,17 +111,17 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## 書法コア(dojo-shared)
 
-- 使っている版: **core 0.16.0**(`vendor/dojo-shared/core/VERSION`)。親フォルダの `dojo-shared/core/` からコピーしたもの。
+- 使っている版: `vendor/dojo-shared/core/VERSION` を見る。親フォルダの `dojo-shared/core/` からコピーしたもの。
 - 使っているもの: `pitch.js`(`N`・`midi`・`interval`・`motion` の中身)、楽譜データ `time.js`・`score.js`(`toScore`・`fromScore`。下)、規則エンジン `rules.js`・`rules/*.js`・ruleset `data/rulesets/strict-2v.js`(声部対の規則6つ。`analyze` の `coreView` が判定の入力を作り、`fromCore` が結果を GR の形に戻す)。
 - **楽譜データとの変換**(engine.js の `toScore(g)`・`fromScore(score)`。T26): GR の形 `{sp, cf, above, cp, rhythm, ties}` ⇔ コアの楽譜データ(dojo-score/1)。保存形式 `gradus-v3` は変えない。4/4・4分音符 = 1、対旋律はスロットごとの Event(休符と空の optRest は `[]`、未入力は `null`、タイで続く側は `tieFrom`)、定旋律は小節ごとの全音符。元の `sp`・`rhythm`・`ties` は `meta.gradus` に入れる(配列は音の並びだけでは元に戻らない所があるため)。`meta.gradus` が無い楽譜(MusicXML から読んだものなど)は音の並びから類・リズム型・タイを決める(第2類とタイの無い第4類のように音の並びが同じものは小さい類になる)。`cp` のうち書けないスロットの値は運ばない。`chord.js`・`key.js`・`musicxml.js` も読み込む(`score.js` の `columns` が和音と調を使う。`musicxml.js` は段階7a の書き出し・読み込み用)
 - 規則 id はコアと同じ(`contrary`・`leap`・`ambitus` など)。旧 id は ruleset の `legacyId` にあり、`RENAMED`(engine.js)が保存データの移行に使う。
 - **コアのコピーは直接編集しない。直すときは `dojo-shared` で直して版を上げ、コピーし直す。** アプリの都合はコアの外(engine.js の包み)で吸収する。
-- 取り込み直す手順: `dojo-shared/core/` の `VERSION`・`CHANGELOG.md`・`src/`(`src/rules/` を含む。`.gitkeep` などは要らない)・`data/chord-qualities.js` と `.json`・`data/rulesets/` の `strict-2v`・`tonal-2v`(`.js` と `.json`)を `vendor/dojo-shared/core/` に上書きでコピー → 新しく読み込むファイルを `index.html`・`js/worker.js` の `importScripts`・`sw.js` の `shell` に足す → `sw.js` の `version` を上げる → `node test/engine.test.js` と画面の確認。コピーとアプリの変更は、dojo-shared の変更とは別のコミット。
+- 取り込み直す手順: `dojo-shared/core/` の `VERSION`・`CHANGELOG.md`・`src/` のうち読み込むもの(`pitch.js`・`time.js`・`key.js`・`chord.js`・`score.js`・`rules.js`・`rules/`・`musicxml.js`。`playback.js` は使わないので写さない。D100: core は使うファイルだけ写す)・`data/chord-qualities.js` と `.json`・`data/rulesets/` の `strict-2v`・`tonal-2v`(`.js` と `.json`)を `vendor/dojo-shared/core/` に上書きでコピー → 新しく読み込むファイルを `index.html`・`js/worker.js` の `importScripts`・`sw.js` の `shell` に足す → `sw.js` の `version` を上げる → `node test/engine.test.js` と画面の確認。コピーとアプリの変更は、dojo-shared の変更とは別のコミット。
 - コアの版で何が変わったかは `vendor/dojo-shared/core/CHANGELOG.md`。判定結果が変わる版(MINOR が上がる)では、変わった判定を作者が確認してから取り込む。
 
 ## 音源(dojo-shared audio)
 
-- 使っている版: **audio 0.8.1**(`vendor/dojo-shared/audio/VERSION`)。設計は親フォルダの `dojo-shared/audio/docs/DESIGN.md`。
+- 使っている版: `vendor/dojo-shared/audio/VERSION` を見る。設計は親フォルダの `dojo-shared/audio/docs/DESIGN.md`。
 - `app.js` の `player`(`DojoAudio.create`。パート `cf`・`cp` は定位 −0.3・+0.3。音色は ⚙ の「音」で選ぶ: チャーチオルガン(既定。追加のセット `assets/dojo-organ-1.sf2` の program 19、slot 1。player は常に `extra` 付きで作る)・電子オルガン(`ha-organ`)・電子オルガン(やわらか)(`ha-soft`。どちらも合成の音色で、ファイル不要)・ピアノ(基本のセットの program 0。T119)。選んだ音色は新しいキー `dojo.gradus.timbre.v1`(生の文字列。選んだときだけ書く)。QUEUE T110)。音律は ⚙ の「音律」(QUEUE T119): 平均律(既定)・ピタゴラス音律・純正律(T128、D86。定旋律はピタゴラス、対旋律の各音は鳴り始めの定旋律の音に対して協和音程は純正な比・不協和はピタゴラスの比。`GP.tuning(kind, ref)` が (音 `{s, a}`, そのとき鳴っている定旋律の音) → cents の関数を返し、`piece`・`dyad`・`cols` に渡すと各音に `cents` が付く。基準は定旋律の最後の音 `centsFor(cf)`)。保存は `dojo.gradus.temperament.v1`(生の文字列、選んだときだけ)。音を出す操作の中で `ensureAudio()`(= `player.unlock()`)を呼ぶ。鳴らす前に `stopAll()`(= `player.stop()`)、列は `GP` で作って `player.schedule(列, 時刻)`。再生位置の表示と再生の終わりは `player.at`。
 - SoundFont を使えないとき(`file://`・Claude上のページ・初めての読み込みの間)は `DojoAudio` の発振器で鳴る。読み込みの間に始めた再生は、その時点で送った音が発振器で鳴り、続きは SoundFont になる。
 - 起動の1.5秒後に `player.prefetch()` で SoundFont と wasm を先に読む(データ節約と `file://` では読まない)。素材のファイル名は番号付き(`synth-1.wasm`・`dojo-basic-2.sf2`。中身が変わったら番号が上がる)。
@@ -130,11 +130,11 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 
 ## UI 基盤(dojo-shared ui)
 
-- 使っている版: **ui 0.12.0**(`vendor/dojo-shared/ui/VERSION`。`src/` と `fonts/`)。コード名(調性版)は `DojoUI.chordName`(QUEUE T107): 文字列は `T.chordNames`(dim の書き方は⚙の選択。調性版の課題に dim は今は無い)、楽譜の上は `<text class="chordsym dojo-cn">` の中を `svg()`、文の中は `cnH()`(HTML)。書き出し(MusicXML・`.gradus.json`)は今までどおり表示の設定に関係しない。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。 写すのは `src/` のうち読み込むもの(`bind.js`・`chordname.css`・`chordname.js`・`i18n.js`・`input.js`・`menu.css`・`menu.js`・`pwa.js`・`store.js`・`sw-template.js`・`theme.js`)・`fonts/`(コード名の字体とライセンスの文)と `VERSION`・`CHANGELOG.md` だけ(使うファイルだけ写す。D100 を ui にも、2026-12-13。`keyboard.css`・`keyboard.js` は使わないので外した)。
+- 使っている版: `vendor/dojo-shared/ui/VERSION` を見る(`src/` と `fonts/` を写す)。コード名(調性版)は `DojoUI.chordName`(QUEUE T107): 文字列は `T.chordNames`(dim の書き方は⚙の選択。調性版の課題に dim は今は無い)、楽譜の上は `<text class="chordsym dojo-cn">` の中を `svg()`、文の中は `cnH()`(HTML)。書き出し(MusicXML・`.gradus.json`)は今までどおり表示の設定に関係しない。設計は親フォルダの `dojo-shared/ui/docs/DESIGN.md`。T67 で載せ替えた(D56 の1番目)。 写すのは `src/` のうち読み込むもの(`bind.js`・`chordname.css`・`chordname.js`・`i18n.js`・`input.js`・`menu.css`・`menu.js`・`pwa.js`・`store.js`・`sw-template.js`・`theme.js`)・`fonts/`(コード名の字体とライセンスの文)と `VERSION`・`CHANGELOG.md` だけ(使うファイルだけ写す。D100 を ui にも、2026-12-13。`keyboard.css`・`keyboard.js` は使わないので外した)。
 - 保存: `DojoUI.createStore`(上の「5. 保存」)。書き出し・読み込み: `DojoUI.backup`。
 - 上部(QUEUE T110): フレージング道場の形の1行(タイトル・版の切り替え `#edSeg`・⚙)と、その下の画面のタブ。⚙ の中は区分「表示」(配色)と「音」(音色 `#timbreSel`)
 - テーマ: ⚙ の「配色」 `#themeSel`(`DojoUI.theme`・`bindChoice`。D54。保存キーは変えていない)。メニューの色は `css/app.css` の `--dojo-menu-*`。色は今までどおり `css/app.css` のトークン。テーマが変わると楽譜を描き直す(`theme.onChange`)。
-- MIDI 入力(QUEUE T104): `DojoUI.input`(`noteInput`、`pc: false`)の `onNote` の `on` だけを `midiNote` に渡す(綴りは `MIDI_SPELL` のまま。D71)。ボタンは `noteInput.midi.status()` から作り、Web MIDI の無いブラウザ(iPad の Safari など)では出さない。音を書いたら、描き直しの前に鳴らす(`setNote` の `commit(next, pre)`。ui の INPUT.md 6章 3)。鳴らすのはその位置の定旋律と対旋律で、MIDI の鍵は押している間(`playSlot` の `holdKey` で `noteOn`、`off` で `releaseHeld`)、クリック・キー操作は1秒(2026-12-05、作者の指示。前は0.9秒)。入力まわりを変えたら `python3 tools/midi-check.py` で前の版と比べる
+- MIDI 入力(QUEUE T104): `DojoUI.input`(`noteInput`、`pc: false`)の `onNote` の `on` だけを `midiNote` に渡す(綴りは `MIDI_SPELL` のまま。D71)。ボタンは `noteInput.midi.status()` から作り、Web MIDI の無いブラウザ(iPad の Safari など)では出さない。音を書いたら、描き直しの前に鳴らす(`setNote` の `commit(next, pre)`。ui の INPUT.md 6章 3)。鳴らすのはその位置の定旋律と対旋律で、MIDI の鍵は押している間(`playSlot` の `holdKey` で `noteOn`、`off` で `releaseHeld`)、クリック・キー操作は1秒(2026-12-05、作者の指示。前は0.9秒)。入力まわりを変えたら `uv run --with playwright python tools/midi-check.py` で前の版と比べる
 - 言語: 仕組みだけ読み込み、日本語だけ(`DojoUI.i18n.init({langs: ['ja']})`。D53)。
 - sw.js: `self.DOJO_SW = {app: 'gradus', version, shell, oldAudio}` と `importScripts('vendor/dojo-shared/ui/src/sw-template.js')`。キャッシュは `gradus-v<番号>`・`gradus-audio`・`gradus-fonts` で、消すのは Gradus の古いキャッシュだけ。登録は `DojoUI.registerSW('./sw.js')`(https のときだけ)。
 - 取り込み直す手順: `dojo-shared/ui/` の `VERSION`・`CHANGELOG.md`・`src/` を `vendor/dojo-shared/ui/` に上書きでコピー → `sw.js` の `version` を上げる → テストと `tools/storage-check.py`、ブラウザでテーマ・保存・オフライン。dojo-shared の `ui/CHANGELOG.md` の「取り込み済みのアプリ」の GR の行を直す(dojo-shared の別のコミット)。
