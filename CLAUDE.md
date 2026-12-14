@@ -31,7 +31,7 @@ uv run python overview/tools/serve.py   # 別ターミナルで music-dojo/ に�
 - テストが通らないコミットは作らない。
 - `test/baseline/record.json` は、乱数の種と時計を固定した判定・解答探索・出題・ドリルの記録。判定を意図して変えたときだけ `node test/baseline/generate.js` で作り直す(作り直したことをコミットに書く)。
 - `js/engine.js` を変えたら、テストを足す(規則を足したら「違反する例」と「違反しない例」の両方)。
-- 見た目を変えたら、幅 1280px と 390px、ライト/ダークでスクリーンショットを撮って自分の目で確かめる(Playwright が使えれば `uv run --with playwright python tools/shot.py`、なければ手で)。
+- 対応する端末は Mac・iPad(iPhone では崩れてもよい。D103)。見た目を変えたら、ルートの CLAUDE.md の「対応する端末と画面の確かめ」の幅でスクリーンショットを撮って自分の目で確かめる(Playwright が使えれば `uv run --with playwright python tools/shot.py`、なければ手で。`shot.py` の幅は T179 で新しい幅に直すまで古い 1280/390)。
 - Playwright が使えない環境では、その旨を実装メモに書く。
 
 ## ファイル構成
