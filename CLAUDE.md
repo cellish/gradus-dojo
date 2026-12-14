@@ -52,10 +52,10 @@ uv run python overview/tools/serve.py   # 別ターミナルで music-dojo/ に�
 | `js/app.js` | 画面・操作・保存(localStorage)・音(`DojoAudio` の player に `GP` の列を渡す)・MIDI。`state`、`render`、各パネルの描画、イベント。版(`state.edition`: `strict`|`tonal`)で、判定 `judgeNow`(engine / tonal の `analyze`)・下書き `drafts()`・記録 `hist()`・集計 `stats()` を切り替える。調性版は「練習」「記録」だけ。版は URL の `?ed=tonal`・`#ed=tonal` でも選べる。 |
 | `css/app.css` | 見た目。色はすべて `:root` のトークン(ライト)と `prefers-color-scheme: dark` / `[data-theme]` の上書き。 |
 | `vendor/` | 共有部品のコピー(下の4行)と、VexFlow・Bravura・Academico のライセンス文(VexFlow 本体は `vendor/dojo-shared/engrave/vendor/` に移った)。 |
-| `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。**編集しない。** 読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
-| `vendor/dojo-shared/audio/` | 道場シリーズの共通の音源 `DojoAudio` のコピー(下の「音源」)。**編集しない。** |
-| `vendor/dojo-shared/ui/` | 道場シリーズの UI 基盤 `DojoUI` のコピー(下の「UI 基盤」)。**編集しない。** |
-| `vendor/dojo-shared/engrave/` | 道場シリーズの浄書の部品 `DojoEngrave` のコピー(VexFlow を `vendor/` に含む)。**編集しない。** 直すときは dojo-shared で直して版を上げ、写し直す。写し直したら dojo-shared の `engrave/tools/parity/` の GR の比較と、前後のスクリーンショットの比較(`overview/tools/pixdiff.py`)を走らせる。 |
+| `vendor/dojo-shared/core/` | 道場シリーズの書法コアのコピー(下の「書法コア」)。読み込むのは `src/` の全部・`data/chord-qualities.js`・`data/rulesets/strict-2v.js`・`tonal-2v.js`(Worker は厳格版の計算だけなので `harmonic.js`・`musicxml.js`・`tonal-2v.js` を読まない)。 |
+| `vendor/dojo-shared/audio/` | 道場シリーズの共通の音源 `DojoAudio` のコピー(下の「音源」)。 |
+| `vendor/dojo-shared/ui/` | 道場シリーズの UI 基盤 `DojoUI` のコピー(下の「UI 基盤」)。 |
+| `vendor/dojo-shared/engrave/` | 道場シリーズの浄書の部品 `DojoEngrave` のコピー(VexFlow を `vendor/` に含む)。写し直したら dojo-shared の `engrave/tools/parity/` の GR の比較と、前後のスクリーンショットの比較(`overview/tools/pixdiff.py`)を走らせる。 |
 | `THIRD_PARTY_NOTICES.md` | 同梱・利用している他者の著作物。ライブラリやフォントを足したらここにも書く。 |
 | `test/engine.test.js` | 計算部のテスト。`node test/engine.test.js`。 |
 | `test/exchange.test.js` | MusicXML の書き出し・読み込みのテスト。`node test/exchange.test.js`。 |
@@ -64,7 +64,7 @@ uv run python overview/tools/serve.py   # 別ターミナルで music-dojo/ に�
 | `docs/legacy/gradus-v5.html` | 分割前の1ファイル版(v5)。参照用。編集しない。 |
 | `STATUS.md`・`PLAN.md` | 現状のスナップショット / 未完了の作業と未決の全件。 |
 | `docs/` | `DESIGN.md`(設計の決定)、`FUX-EXAMPLES.md`(模範例の書き起こし)、`INVENTORY.md`(部品の棚卸し)。アプリからはリンクしない。 |
-| `sw.js`・`manifest.webmanifest`・`icons/` | PWA。`sw.js` は設定(`self.DOJO_SW`)だけで、中身は UI 基盤の雛形(`importScripts`)。同じサイトのファイルはネットワーク優先(オフライン時だけキャッシュ。音源の `assets/` だけは別のキャッシュにキャッシュ優先。下の「音源」)。アプリのファイルを変えたら `sw.js` の `version` を上げ、新しいファイルは `shell` に足す。 |
+| `sw.js`・`manifest.webmanifest`・`icons/` | PWA。`sw.js` は設定(`self.DOJO_SW`)だけで、中身は UI 基盤の雛形(`importScripts`)。同じサイトのファイルはネットワーク優先(オフライン時だけキャッシュ。音源の `assets/` だけは別のキャッシュにキャッシュ優先。下の「音源」)。 |
 | `tools/midi-check.py` | MIDI の入力の比較(偽の Web MIDI で同じ音を送り、書かれる音・鳴る音・保存と、イベントから鳴らすまでの待ちを記録する。2つの版の出力を比べる)。 |
 | `tools/storage-check.py` | 保存の比較(UI 基盤に載せ替える前の版 `dc75707` が作った保存データ `test/fixtures/storage/` と、読み込み・書き出し・保存の文字列が同じか。`--old` で前の版でも開き直す)。公開中の main(v1.0.0)が作った保存 `test/fixtures/storage-main/`(`--make-main main の写し` で作る)を今の版が読めることも見る(D25)。保存にかかわる所を変えたら走らせる。 |
 | `tools/shot.py` | スクリーンショット(1280/390px、ライト/ダーク)。 |
@@ -104,7 +104,7 @@ localStorage キー `gradus-v3`、構造 `{drafts, prefs, history, stats, cfs, c
 VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替わる。この経路は壊さない範囲で放置してよい(新機能で対応しなくてよい)。
 
 **8. 著作権。**
-オープンソースのライセンスは付けない(`LICENSE`: All rights reserved、著作権者 jun)。ライブラリ・フォント・素材を足したら `THIRD_PARTY_NOTICES.md` と画面下の表示に書く。収める譜例は、保護期間の終わった出典(フックス1725年原典など)から書き起こしたものか、このアプリの解答例だけ。
+ライブラリ・フォント・素材を足したら、`THIRD_PARTY_NOTICES.md` のほか画面下の表示にも書く。収める譜例は、保護期間の終わった出典(フックス1725年原典など)から書き起こしたものか、このアプリの解答例だけ。
 
 **9. Claude上のページでは使えないもの。**
 ダウンロード、MIDI、マイク、Service Worker、外部サイトへの fetch。機能は「使えなければ隠す/代替する」で作る(例: 書き出しはテキスト表示でも渡せる)。
@@ -115,7 +115,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 - 使っているもの: `pitch.js`(`N`・`midi`・`interval`・`motion` の中身)、楽譜データ `time.js`・`score.js`(`toScore`・`fromScore`。下)、規則エンジン `rules.js`・`rules/*.js`・ruleset `data/rulesets/strict-2v.js`(声部対の規則6つ。`analyze` の `coreView` が判定の入力を作り、`fromCore` が結果を GR の形に戻す)。
 - **楽譜データとの変換**(engine.js の `toScore(g)`・`fromScore(score)`。T26): GR の形 `{sp, cf, above, cp, rhythm, ties}` ⇔ コアの楽譜データ(dojo-score/1)。保存形式 `gradus-v3` は変えない。4/4・4分音符 = 1、対旋律はスロットごとの Event(休符と空の optRest は `[]`、未入力は `null`、タイで続く側は `tieFrom`)、定旋律は小節ごとの全音符。元の `sp`・`rhythm`・`ties` は `meta.gradus` に入れる(配列は音の並びだけでは元に戻らない所があるため)。`meta.gradus` が無い楽譜(MusicXML から読んだものなど)は音の並びから類・リズム型・タイを決める(第2類とタイの無い第4類のように音の並びが同じものは小さい類になる)。`cp` のうち書けないスロットの値は運ばない。`chord.js`・`key.js`・`musicxml.js` も読み込む(`score.js` の `columns` が和音と調を使う。`musicxml.js` は段階7a の書き出し・読み込み用)
 - 規則 id はコアと同じ(`contrary`・`leap`・`ambitus` など)。旧 id は ruleset の `legacyId` にあり、`RENAMED`(engine.js)が保存データの移行に使う。
-- **コアのコピーは直接編集しない。直すときは `dojo-shared` で直して版を上げ、コピーし直す。** アプリの都合はコアの外(engine.js の包み)で吸収する。
+- アプリの都合はコアの外(engine.js の包み)で吸収する。
 - 取り込み直す手順: `dojo-shared/core/` の `VERSION`・`CHANGELOG.md`・`src/` のうち読み込むもの(`pitch.js`・`time.js`・`key.js`・`chord.js`・`score.js`・`rules.js`・`rules/`・`musicxml.js`。`playback.js` は使わないので写さない。D100: core は使うファイルだけ写す)・`data/chord-qualities.js` と `.json`・`data/rulesets/` の `strict-2v`・`tonal-2v`(`.js` と `.json`)を `vendor/dojo-shared/core/` に上書きでコピー → 新しく読み込むファイルを `index.html`・`js/worker.js` の `importScripts`・`sw.js` の `shell` に足す → `sw.js` の `version` を上げる → `node test/engine.test.js` と画面の確認。コピーとアプリの変更は、dojo-shared の変更とは別のコミット。
 - コアの版で何が変わったかは `vendor/dojo-shared/core/CHANGELOG.md`。判定結果が変わる版(MINOR が上がる)では、変わった判定を作者が確認してから取り込む。
 
@@ -144,18 +144,7 @@ VexFlow が使えないときは手描き表示(`drawStaffLegacy`)に切り替�
 - 画面の文は「です・ます」で、短く。専門用語は初めて出る所で一言説明する。
 - 既存の用語を使う: 定旋律、対旋律、類、拍頭(強拍)・弱拍、協和・不協和、完全協和・不完全協和、反行・斜行・並行・平行、隠伏、経過音・刺繍音・カンビアータ・掛留(準備・解決)、導音、終止、頂点(最高音)、変化音。新しい呼び名を作らない。
 - 指摘の文(`x`)は「何がだめか → どうすればよいか」の順で、1〜2文。
-- コードの中のコメントは英語で、「なぜそうしているか」を書く。
 
 ## コミット
 
 - 1項目=1コミット。テストが通ってから。
-
-## 公開
-- `sw.js` があるので、公開のたびに `version` の番号を上げる。
-
-## ドキュメント更新
-- 作業の終わりに STATUS.md を上書き更新（50行以内、updated を更新）
-- 完了した作業は PLAN.md から削除し、STATUS の「実装済み」に要約
-- 外部素材を追加・削除したら THIRD_PARTY_NOTICES.md を更新
-- OS・ブラウザ対応が変わったら STATUS の os: と対応状況を更新（未確認を「対応」と書かない）
-- 詳細方針は道場シリーズ親フォルダの DOCS-POLICY.md を参照
