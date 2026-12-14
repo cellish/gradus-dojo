@@ -161,7 +161,7 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .panel h2{margin:0;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .panel h2 span{font-weight:400;color:var(--muted);font-size:12px}
 .issues{display:flex;flex-direction:column;gap:2px;margin:-4px -8px 0}
-@media (min-width:921px){.issues{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}}
+@media (min-width:1081px){.issues{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}}
 .issue{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;text-align:left;width:100%;padding:9px 8px;border-radius:8px;border:0;background:none;font:inherit;color:var(--ink);cursor:pointer}
 .issue:hover{background:var(--surface-2)}
 /* A finding plays its place when pressed: show it as a small play button in front of the bar number. */
@@ -310,7 +310,7 @@ input[type=range]{accent-color:var(--accent);width:110px}
 /* ---- スマホの指摘バー ---- */
 .mbar{position:fixed;left:0;right:0;bottom:0;z-index:30;border:0;border-top:1px solid var(--hair);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;text-align:left;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;gap:12px;cursor:pointer;box-shadow:0 -6px 18px rgba(10,12,18,.08)}
 .mbar .e{color:var(--dis);font-weight:700} .mbar .w{color:var(--warn);font-weight:700} .mbar .good{color:var(--imperfect);font-weight:700}
-@media (max-width:920px){.wrap{padding-bottom:24px}}
+@media (max-width:1080px){.wrap{padding-bottom:24px}}
 .credits{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}  /* 下の固定バー(.mbar)に隠れないように */
 
 /* ---- 穴埋め ---- */

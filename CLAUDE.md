@@ -31,7 +31,7 @@ uv run python overview/tools/serve.py   # 別ターミナルで music-dojo/ に�
 - テストが通らないコミットは作らない。
 - `test/baseline/record.json` は、乱数の種と時計を固定した判定・解答探索・出題・ドリルの記録。判定を意図して変えたときだけ `node test/baseline/generate.js` で作り直す(作り直したことをコミットに書く)。
 - `js/engine.js` を変えたら、テストを足す(規則を足したら「違反する例」と「違反しない例」の両方)。
-- 対応する端末は Mac・iPad(iPhone では崩れてもよい。D103)。見た目を変えたら、ルートの CLAUDE.md の「対応する端末と画面の確かめ」の幅でスクリーンショットを撮って自分の目で確かめる(Playwright が使えれば `uv run --with playwright python tools/shot.py`、なければ手で。`shot.py` の幅は T179 で新しい幅に直すまで古い 1280/390)。
+- 対応する端末は Mac・iPad(iPhone では崩れてもよい。D103)。見た目を変えたら、ルートの CLAUDE.md の「対応する端末と画面の確かめ」の幅でスクリーンショットを撮って自分の目で確かめる(Playwright が使えれば `uv run --with playwright python tools/shot.py`、なければ手で。`shot.py` の幅は 1440×800・1133×744・744×1133)。広い画面と狭い画面の配置の切り替えは 1080px(iPad の縦はどの機種も狭い配置、D103・T179)。
 - Playwright が使えない環境では、その旨を実装メモに書く。
 
 ## ファイル構成
@@ -67,7 +67,7 @@ uv run python overview/tools/serve.py   # 別ターミナルで music-dojo/ に�
 | `sw.js`・`manifest.webmanifest`・`icons/` | PWA。`sw.js` は設定(`self.DOJO_SW`)だけで、中身は UI 基盤の雛形(`importScripts`)。同じサイトのファイルはネットワーク優先(オフライン時だけキャッシュ。音源の `assets/` だけは別のキャッシュにキャッシュ優先。下の「音源」)。 |
 | `tools/midi-check.py` | MIDI の入力の比較(偽の Web MIDI で同じ音を送り、書かれる音・鳴る音・保存と、イベントから鳴らすまでの待ちを記録する。2つの版の出力を比べる)。 |
 | `tools/storage-check.py` | 保存の比較(UI 基盤に載せ替える前の版 `dc75707` が作った保存データ `test/fixtures/storage/` と、読み込み・書き出し・保存の文字列が同じか。`--old` で前の版でも開き直す)。公開中の main(v1.0.0)が作った保存 `test/fixtures/storage-main/`(`--make-main main の写し` で作る)を今の版が読めることも見る(D25)。保存にかかわる所を変えたら走らせる。 |
-| `tools/shot.py` | スクリーンショット(1280/390px、ライト/ダーク)。 |
+| `tools/shot.py` | スクリーンショット(1440×800・1133×744・744×1133、ライト/ダーク)。 |
 | `LICENSE` | 著作権表示(All rights reserved)。 |
 
 ## 設計の要点(壊しやすい所)

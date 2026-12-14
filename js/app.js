@@ -452,15 +452,15 @@ const VF_SC=1.2;  // VexFlow の譜表(線の間隔10)を画面で少し大き�
 // On narrow screens 160% makes the two staves taller than the phone screen, so cap at 130% there.
 // state.zoom keeps the user's choice, so a wide screen still shows 160% when that was chosen.
 const ZOOMS=[1,1.3,1.6],NARROW_MAX=1.3;
-const effZoom=()=>matchMedia('(max-width:920px)').matches?Math.min(state.zoom,NARROW_MAX):state.zoom;
+const effZoom=()=>matchMedia('(max-width:1080px)').matches?Math.min(state.zoom,NARROW_MAX):state.zoom;
 // 広い画面では、小節がスクロールなしで並ぶ大きさ(vfFit)を基準にし、「拡大」はそれに掛ける。狭い画面は従来どおり VF_SC。
 // 類によって五線の高さが大きく変わらないよう、倍率は 0.75〜1 に限る
 const VF_FIT_MIN=0.75,VF_FIT_MAX=1;let vfFit=VF_SC;
 const mainSc=()=>vfFit*effZoom();
-function fitIn(b,W){if(!b||matchMedia('(max-width:920px)').matches||!b.clientWidth)return VF_SC;
+function fitIn(b,W){if(!b||matchMedia('(max-width:1080px)').matches||!b.clientWidth)return VF_SC;
   return Math.max(VF_FIT_MIN,Math.min(VF_FIT_MAX,(b.clientWidth-2)/W));}
 function calcFit(W){return fitIn($('#staffScroll'),W);}
-function syncZoomSel(){const sel=$('#zoomSel');if(!sel)return;const cap=matchMedia('(max-width:920px)').matches;
+function syncZoomSel(){const sel=$('#zoomSel');if(!sel)return;const cap=matchMedia('(max-width:1080px)').matches;
   for(const o of sel.options){const big=+o.value>NARROW_MAX;o.hidden=cap&&big;o.disabled=cap&&big;}
   sel.value=String(effZoom());}
 let geo=null;
@@ -552,7 +552,7 @@ function drawStaff(r){
 }
 
 /* ---- narrow screens: keep the selected (or playing) note in view, and a strip map of all bars ---- */
-const narrow=()=>matchMedia('(max-width:920px)').matches;
+const narrow=()=>matchMedia('(max-width:1080px)').matches;
 const staffBox=()=>$('#staffScroll');
 // Even at 1280px eleven bars are wider than the staff card, so the map and the follow apply whenever the staff overflows.
 const staffOverflows=()=>{const b=staffBox();return !!b&&b.scrollWidth>b.clientWidth+2;};
@@ -1457,7 +1457,7 @@ $('#zoomSel').addEventListener('change',e=>{const z=+e.target.value;state.zoom=Z
 addEventListener('resize',()=>{if(geo&&Math.abs(calcFit(geo.W)-vfFit)>0.01){render();return;}drawMiniMap();followStaff();});
 // The staff's width changes once the music fonts load, which can make it start (or stop) overflowing.
 if(window.ResizeObserver)new ResizeObserver(()=>{drawMiniMap();}).observe(svgEl);
-matchMedia('(max-width:920px)').addEventListener('change',()=>render());
+matchMedia('(max-width:1080px)').addEventListener('change',()=>render());
 svgEl.addEventListener('pointermove',e=>{const g=$('#ghost');if(!g)return;if(e.pointerType!=='mouse'){g.innerHTML='';return;}
   const p=pt(e);if(!p||(curV[p.i]&&curV[p.i].s===p.s)){g.innerHTML='';return;}
   g.innerHTML=geo?headSVG({s:p.s,a:defA(p.s)},geo.slotX[p.i],'ghost'):noteSVG({s:p.s,a:defA(p.s)},curS[p.i].x,'ghost',curS[p.i].dur,state.above?'up':'down');});
@@ -1493,7 +1493,7 @@ $('#panel').addEventListener('click',e=>{
   if(xb&&crossCache){const it=crossCache.other.issues[+xb.dataset.xissue];if(!it)return;state.focus=it.cols.slice();drawStaff(lastR);ensureAudio();playCols(it.cols);return;}
   const b=e.target.closest('[data-issue]');
   if(b&&lastR){const it=lastR.issues[+b.dataset.issue];if(!it)return;state.sel=curS[it.cols[0]].tiedFrom!=null?curS[it.cols[0]].tiedFrom:it.cols[0];render();state.focus=it.cols.slice();drawStaff(lastR);ensureAudio();playCols(it.cols);
-    if(window.matchMedia('(max-width:920px)').matches)$('.staff-card').scrollIntoView({behavior:'smooth',block:'start'});return;}
+    if(window.matchMedia('(max-width:1080px)').matches)$('.staff-card').scrollIntoView({behavior:'smooth',block:'start'});return;}
   const rv=e.target.closest('[data-review]');if(rv){startReview(rv.dataset.review);return;}
   const id=e.target.id;
   if(id==='saveBtn')saveAnswer();

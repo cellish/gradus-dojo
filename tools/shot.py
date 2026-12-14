@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Take screenshots of the practice view at 1280px and 390px, light and dark.
+"""Take screenshots of the practice view at the widths Gradus is checked at (root CLAUDE.md): 1440x800 (a Mac window),
+1133x744 (iPad landscape) and 744x1133 (iPad portrait), light and dark.
 
 Usage: python3 tools/shot.py [--sp N] [--below] [--view practice|drill|review|history|learn]
 Images are written to tools/out/. Needs Playwright (Python) with Chromium.
@@ -33,7 +34,7 @@ def main():
     try:
         with sync_playwright() as p:
             b = p.chromium.launch()
-            for w, h in ((1280, 1000), (390, 844)):
+            for w, h in ((1440, 800), (1133, 744), (744, 1133)):
                 for scheme in ('light', 'dark'):
                     pg = b.new_page(viewport={'width': w, 'height': h}, color_scheme=scheme)
                     pg.on('pageerror', lambda e: errors.append(str(e)))
